@@ -139,14 +139,21 @@ namespace HospitalManagementSystem.Data.Repositories
             return Update(paymentId, payment);
         }
 
-        public bool RefundPayment(int paymentId)
+        public bool RefundPayment(
+            int paymentId,
+            string reason = "Refund processed")
         {
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException(
+                    "A refund reason is required.",
+                    nameof(reason));
+
             var payment = GetById(paymentId);
 
             if (payment == null)
                 return false;
 
-            payment.MarkRefunded();
+            payment.MarkRefunded(reason.Trim());
 
             return Update(paymentId, payment);
         }
@@ -154,14 +161,14 @@ namespace HospitalManagementSystem.Data.Repositories
         public decimal GetTotalPayments()
         {
             return GetAll()
-                .Where(payment => payment.IsCompleted)
+                .Where(payment => payment.IsCompleted())
                 .Sum(payment => payment.Amount);
         }
 
         public decimal GetPaymentsForDateTotal(DateTime date)
         {
             return GetPaymentsForDate(date)
-                .Where(payment => payment.IsCompleted)
+                .Where(payment => payment.IsCompleted())
                 .Sum(payment => payment.Amount);
         }
 
