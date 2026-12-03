@@ -62,6 +62,12 @@ namespace HospitalManagementSystem.Services
             if (string.IsNullOrWhiteSpace(fullName))
                 throw new ArgumentException("Full name is required.");
 
+            if (string.IsNullOrWhiteSpace(email))
+                throw new ArgumentException("Email is required.");
+
+            if (string.IsNullOrWhiteSpace(role))
+                throw new ArgumentException("User role is required.");
+
             if (userRepository.UsernameExists(username))
                 throw new InvalidOperationException(
                     "Username is already registered.");
@@ -76,7 +82,7 @@ namespace HospitalManagementSystem.Services
                 FullName = fullName.Trim(),
                 Email = email.Trim(),
                 Phone = phone?.Trim() ?? "",
-                Role = role,
+                Role = role.Trim(),
                 IsActive = true,
                 MustChangePassword = true,
                 CreatedAt = DateTime.UtcNow
@@ -92,6 +98,9 @@ namespace HospitalManagementSystem.Services
             string currentPassword,
             string newPassword)
         {
+            if (userId <= 0)
+                return false;
+
             User? user = userRepository.GetById(userId);
 
             if (user == null)
@@ -112,6 +121,9 @@ namespace HospitalManagementSystem.Services
         {
             ValidatePassword(newPassword);
 
+            if (userId <= 0)
+                return false;
+
             User? user = userRepository.GetById(userId);
 
             if (user == null)
@@ -125,33 +137,46 @@ namespace HospitalManagementSystem.Services
 
         public bool DeactivateAccount(int userId)
         {
-            return userRepository.ChangeUserStatus(userId, false);
+            return userId > 0 &&
+                   userRepository.ChangeUserStatus(userId, false);
         }
 
         public bool ActivateAccount(int userId)
         {
-            return userRepository.ChangeUserStatus(userId, true);
+            return userId > 0 &&
+                   userRepository.ChangeUserStatus(userId, true);
         }
 
         public bool HasPermission(int userId, string requiredRole)
         {
+            if (userId <= 0 ||
+                string.IsNullOrWhiteSpace(requiredRole))
+            {
+                return false;
+            }
+
             User? user = userRepository.GetById(userId);
 
             if (user == null || !user.CanLogin())
                 return false;
 
+            // IsAdministrator is a method, not a property.
             return user.HasRole(requiredRole) ||
-                   user.IsAdministrator;
+                   user.IsAdministrator();
         }
 
         public User? GetUser(int userId)
         {
+            if (userId <= 0)
+                return null;
+
             return userRepository.GetById(userId);
         }
 
         public bool Logout(int userId)
         {
-            return userRepository.GetById(userId) != null;
+            return userId > 0 &&
+                   userRepository.GetById(userId) != null;
         }
 
         public string HashPassword(string password)
@@ -181,7 +206,9 @@ namespace HospitalManagementSystem.Services
         {
             if (string.IsNullOrEmpty(password) ||
                 string.IsNullOrWhiteSpace(storedPasswordHash))
+            {
                 return false;
+            }
 
             try
             {
@@ -190,13 +217,18 @@ namespace HospitalManagementSystem.Services
                 if (parts.Length != 4 || parts[0] != "PBKDF2")
                     return false;
 
-                int iterations = int.Parse(parts[1]);
+                if (!int.TryParse(parts[1], out int iterations))
+                    return false;
 
                 if (iterations < 100000 || iterations > 1000000)
                     return false;
 
                 byte[] salt = Convert.FromBase64String(parts[2]);
-                byte[] expectedHash = Convert.FromBase64String(parts[3]);
+                byte[] expectedHash =
+                    Convert.FromBase64String(parts[3]);
+
+                if (expectedHash.Length == 0)
+                    return false;
 
                 byte[] actualHash = Rfc2898DeriveBytes.Pbkdf2(
                     password,
