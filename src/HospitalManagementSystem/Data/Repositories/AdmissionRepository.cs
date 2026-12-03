@@ -69,7 +69,7 @@ namespace HospitalManagementSystem.Data.Repositories
         public List<Admission> GetCurrentAdmissions()
         {
             return Find(admission =>
-                admission.IsCurrentlyAdmitted);
+                admission.IsCurrentlyAdmitted());
         }
 
         public List<Admission> GetAdmissionsByStatus(string status)
@@ -109,9 +109,9 @@ namespace HospitalManagementSystem.Data.Repositories
             var occupied = FindFirst(existing =>
                 existing.Id != admission.Id &&
                 existing.BedNumber == admission.BedNumber &&
-                existing.IsCurrentlyAdmitted);
+                existing.IsCurrentlyAdmitted());
 
-            if (occupied != null && admission.IsCurrentlyAdmitted)
+            if (occupied != null && admission.IsCurrentlyAdmitted())
                 throw new InvalidOperationException(
                     "The selected bed is already occupied.");
 
@@ -132,7 +132,10 @@ namespace HospitalManagementSystem.Data.Repositories
             return Update(admissionId, admission);
         }
 
-        public bool AssignDoctor(int admissionId, int doctorId, string doctorName)
+        public bool AssignDoctor(
+            int admissionId,
+            int doctorId,
+            string doctorName)
         {
             var admission = GetById(admissionId);
 
@@ -151,7 +154,7 @@ namespace HospitalManagementSystem.Data.Repositories
 
             return Find(admission =>
                 admission.BedNumber == bedNumber &&
-                admission.IsCurrentlyAdmitted).Any();
+                admission.IsCurrentlyAdmitted()).Any();
         }
 
         public List<Admission> GetAdmissionsBetween(
