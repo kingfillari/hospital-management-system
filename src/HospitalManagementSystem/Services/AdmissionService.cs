@@ -1,7 +1,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using HospitalManagementSystem.Data.Repositories;
 using HospitalManagementSystem.Models;
 
@@ -51,10 +50,12 @@ namespace HospitalManagementSystem.Services
             admission.AdmissionDate = DateTime.Now;
             admission.Status = "Admitted";
 
-            if (admission.DoctorId > 0)
+            // DoctorId is nullable, so check it before using it.
+            if (admission.DoctorId.HasValue &&
+                admission.DoctorId.Value > 0)
             {
                 Doctor? doctor =
-                    doctorRepository.GetById(admission.DoctorId);
+                    doctorRepository.GetById(admission.DoctorId.Value);
 
                 if (doctor == null || !doctor.IsActive)
                     throw new InvalidOperationException(
@@ -71,8 +72,6 @@ namespace HospitalManagementSystem.Services
                 if (!departmentRepository.RegisterPatientOccupancy(
                     department.Id))
                 {
-                    admissionRepository.DeleteAdmission(admissionId);
-
                     throw new InvalidOperationException(
                         "Could not reserve department capacity.");
                 }
@@ -119,11 +118,13 @@ namespace HospitalManagementSystem.Services
             return admissionRepository.SearchAdmissions(term);
         }
 
-        public bool AssignDoctor(
-            int admissionId,
-            int doctorId)
+        public bool AssignDoctor(int admissionId, int doctorId)
         {
+            if (admissionId <= 0 || doctorId <= 0)
+                return false;
+
             Doctor? doctor = doctorRepository.GetById(doctorId);
+
             Admission? admission =
                 admissionRepository.GetById(admissionId);
 
@@ -144,6 +145,9 @@ namespace HospitalManagementSystem.Services
             int admissionId,
             string dischargeSummary)
         {
+            if (admissionId <= 0)
+                return false;
+
             if (string.IsNullOrWhiteSpace(dischargeSummary))
                 throw new ArgumentException(
                     "Discharge summary is required.");
@@ -154,7 +158,8 @@ namespace HospitalManagementSystem.Services
             if (admission == null)
                 return false;
 
-            if (!admission.IsCurrentlyAdmitted)
+            // IsCurrentlyAdmitted is a method.
+            if (!admission.IsCurrentlyAdmitted())
                 return false;
 
             bool discharged =
@@ -191,13 +196,16 @@ namespace HospitalManagementSystem.Services
 
         public bool DeleteAdmission(int admissionId)
         {
+            if (admissionId <= 0)
+                return false;
+
             Admission? admission =
                 admissionRepository.GetById(admissionId);
 
             if (admission == null)
                 return false;
 
-            if (admission.IsCurrentlyAdmitted)
+            if (admission.IsCurrentlyAdmitted())
                 throw new InvalidOperationException(
                     "Discharge the patient before deleting the admission.");
 
@@ -253,7 +261,9 @@ namespace HospitalManagementSystem.Services
     public class AdmissionStatistics
     {
         public int TotalAdmissions { get; set; }
+
         public int CurrentAdmissions { get; set; }
+
         public int DischargedAdmissions { get; set; }
 
         public int OtherAdmissions =>
