@@ -9,24 +9,24 @@ namespace HospitalManagementSystem.Forms.Doctors
 {
     public class AddDoctorForm : Form
     {
-        private TextBox nameTextBox;
-        private TextBox phoneTextBox;
-        private TextBox emailTextBox;
-        private TextBox qualificationTextBox;
+        private TextBox nameTextBox = null!;
+        private TextBox phoneTextBox = null!;
+        private TextBox emailTextBox = null!;
+        private TextBox qualificationTextBox = null!;
 
-        private ComboBox genderComboBox;
-        private ComboBox specializationComboBox;
-        private ComboBox departmentComboBox;
-        private ComboBox statusComboBox;
+        private ComboBox genderComboBox = null!;
+        private ComboBox specializationComboBox = null!;
+        private ComboBox departmentComboBox = null!;
+        private ComboBox statusComboBox = null!;
 
-        private DateTimePicker joiningDatePicker;
+        private DateTimePicker joiningDatePicker = null!;
 
-        private Button saveButton;
-        private Button clearButton;
-        private Button cancelButton;
+        private Button saveButton = null!;
+        private Button clearButton = null!;
+        private Button cancelButton = null!;
 
-        private Label titleLabel;
-        private Label doctorIdLabel;
+        private Label titleLabel = null!;
+        private Label doctorIdLabel = null!;
 
         public AddDoctorForm()
         {
@@ -137,7 +137,8 @@ namespace HospitalManagementSystem.Forms.Doctors
                 Location = new Point(495, 200),
                 Size = new Size(160, 30),
                 Format = DateTimePickerFormat.Short,
-                MaxDate = DateTime.Today
+                MaxDate = DateTime.Today,
+                Value = DateTime.Today
             };
 
             AddLabel(formPanel, "Joining Date:", 355, 205);
@@ -154,7 +155,7 @@ namespace HospitalManagementSystem.Forms.Doctors
 
             Label noteLabel = new Label
             {
-                Text = "Fields marked by validation are required.",
+                Text = "All fields are required. Please verify the information before saving.",
                 AutoSize = true,
                 ForeColor = Color.Gray,
                 Location = new Point(35, 390)
@@ -276,18 +277,23 @@ namespace HospitalManagementSystem.Forms.Doctors
             if (genderComboBox.SelectedIndex < 0)
             {
                 ShowValidation("Please select the doctor's gender.");
+                genderComboBox.Focus();
                 return false;
             }
 
             if (specializationComboBox.SelectedIndex < 0)
             {
                 ShowValidation("Please select a specialization.");
+                specializationComboBox.Focus();
                 return false;
             }
 
             if (departmentComboBox.SelectedIndex < 0)
             {
-                ShowValidation("Please select a department.");
+                ShowValidation(
+                    "Please create and select a department before registering a doctor.");
+
+                departmentComboBox.Focus();
                 return false;
             }
 
@@ -305,12 +311,22 @@ namespace HospitalManagementSystem.Forms.Doctors
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(emailTextBox.Text) ||
-                !emailTextBox.Text.Contains('@') ||
-                !emailTextBox.Text.Contains('.'))
+            string email = emailTextBox.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(email) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(
+                    email,
+                    @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
             {
                 ShowValidation("Please enter a valid email address.");
                 emailTextBox.Focus();
+                return false;
+            }
+
+            if (joiningDatePicker.Value.Date > DateTime.Today)
+            {
+                ShowValidation("Joining date cannot be in the future.");
+                joiningDatePicker.Focus();
                 return false;
             }
 
@@ -344,7 +360,10 @@ namespace HospitalManagementSystem.Forms.Doctors
 
             if (duplicateEmail)
             {
-                ShowValidation("A doctor with this email already exists.");
+                ShowValidation(
+                    "A doctor with this email already exists.");
+
+                emailTextBox.Focus();
                 return;
             }
 
@@ -390,6 +409,10 @@ namespace HospitalManagementSystem.Forms.Doctors
             if (departmentComboBox.Items.Count > 0)
             {
                 departmentComboBox.SelectedIndex = 0;
+            }
+            else
+            {
+                departmentComboBox.SelectedIndex = -1;
             }
 
             statusComboBox.SelectedIndex = 0;
