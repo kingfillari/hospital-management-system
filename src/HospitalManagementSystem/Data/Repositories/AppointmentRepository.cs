@@ -17,12 +17,16 @@ namespace HospitalManagementSystem.Data.Repositories
             ArgumentNullException.ThrowIfNull(appointment);
 
             if (!appointment.IsValid())
+            {
                 throw new ArgumentException(
                     "Appointment information is invalid.");
+            }
 
             if (HasDoctorConflict(appointment))
+            {
                 throw new InvalidOperationException(
                     "The doctor already has an appointment at this time.");
+            }
 
             return Insert(appointment);
         }
@@ -30,7 +34,9 @@ namespace HospitalManagementSystem.Data.Repositories
         public Appointment? GetByAppointmentNumber(string number)
         {
             if (string.IsNullOrWhiteSpace(number))
+            {
                 return null;
+            }
 
             return FindFirst(appointment =>
                 string.Equals(
@@ -60,12 +66,14 @@ namespace HospitalManagementSystem.Data.Repositories
         public List<Appointment> GetAppointmentsByStatus(string status)
         {
             if (string.IsNullOrWhiteSpace(status))
+            {
                 return new List<Appointment>();
+            }
 
             return Find(appointment =>
                 string.Equals(
                     appointment.Status,
-                    status,
+                    status.Trim(),
                     StringComparison.OrdinalIgnoreCase));
         }
 
@@ -78,7 +86,7 @@ namespace HospitalManagementSystem.Data.Repositories
         public List<Appointment> GetUpcomingAppointments()
         {
             return Find(appointment =>
-                appointment.IsUpcoming &&
+                appointment.IsUpcoming() &&
                 !string.Equals(
                     appointment.Status,
                     "Cancelled",
@@ -95,7 +103,9 @@ namespace HospitalManagementSystem.Data.Repositories
         public List<Appointment> SearchAppointments(string term)
         {
             if (string.IsNullOrWhiteSpace(term))
+            {
                 return GetAll();
+            }
 
             string search = term.Trim().ToLowerInvariant();
 
@@ -112,11 +122,15 @@ namespace HospitalManagementSystem.Data.Repositories
             ArgumentNullException.ThrowIfNull(appointment);
 
             if (appointment.Id <= 0 || !appointment.IsValid())
+            {
                 return false;
+            }
 
             if (HasDoctorConflict(appointment))
+            {
                 throw new InvalidOperationException(
                     "The doctor has another appointment at this time.");
+            }
 
             return Update(appointment.Id, appointment);
         }
@@ -126,7 +140,9 @@ namespace HospitalManagementSystem.Data.Repositories
             var appointment = GetById(appointmentId);
 
             if (appointment == null)
+            {
                 return false;
+            }
 
             appointment.MarkCompleted();
 
@@ -140,7 +156,9 @@ namespace HospitalManagementSystem.Data.Repositories
             var appointment = GetById(appointmentId);
 
             if (appointment == null)
+            {
                 return false;
+            }
 
             appointment.Cancel(reason);
 
