@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Net.Mail;
 using System.Windows.Forms;
 using HospitalManagementSystem.Forms.Departments;
 
@@ -11,21 +12,21 @@ namespace HospitalManagementSystem.Forms.Doctors
     {
         private readonly DoctorForm.DoctorRecord doctor;
 
-        private TextBox nameTextBox;
-        private TextBox phoneTextBox;
-        private TextBox emailTextBox;
-        private TextBox qualificationTextBox;
+        private TextBox nameTextBox = null!;
+        private TextBox phoneTextBox = null!;
+        private TextBox emailTextBox = null!;
+        private TextBox qualificationTextBox = null!;
 
-        private ComboBox genderComboBox;
-        private ComboBox specializationComboBox;
-        private ComboBox departmentComboBox;
-        private ComboBox statusComboBox;
+        private ComboBox genderComboBox = null!;
+        private ComboBox specializationComboBox = null!;
+        private ComboBox departmentComboBox = null!;
+        private ComboBox statusComboBox = null!;
 
-        private DateTimePicker joiningDatePicker;
+        private DateTimePicker joiningDatePicker = null!;
 
-        private Label doctorIdLabel;
-        private Button updateButton;
-        private Button cancelButton;
+        private Label doctorIdLabel = null!;
+        private Button updateButton = null!;
+        private Button cancelButton = null!;
 
         public EditDoctorForm(DoctorForm.DoctorRecord doctor)
         {
@@ -41,12 +42,14 @@ namespace HospitalManagementSystem.Forms.Doctors
         {
             Text = "Edit Doctor Information";
             Size = new Size(750, 680);
+            MinimumSize = new Size(750, 680);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             BackColor = Color.FromArgb(245, 247, 250);
             Font = new Font("Segoe UI", 10F);
 
+            // Header panel
             Panel header = new Panel
             {
                 Dock = DockStyle.Top,
@@ -75,6 +78,7 @@ namespace HospitalManagementSystem.Forms.Doctors
             header.Controls.Add(titleLabel);
             header.Controls.Add(doctorIdLabel);
 
+            // Main form panel
             Panel formPanel = new Panel
             {
                 Location = new Point(25, 120),
@@ -92,6 +96,7 @@ namespace HospitalManagementSystem.Forms.Doctors
             qualificationTextBox = CreateTextBox(495, 35);
             statusComboBox = CreateComboBox(495, 90);
 
+            // Left column labels
             AddLabel(formPanel, "Full Name:", 35, 40);
             AddLabel(formPanel, "Gender:", 35, 95);
             AddLabel(formPanel, "Specialization:", 35, 150);
@@ -99,13 +104,22 @@ namespace HospitalManagementSystem.Forms.Doctors
             AddLabel(formPanel, "Phone Number:", 35, 260);
             AddLabel(formPanel, "Email:", 35, 315);
 
+            // Right column labels
             AddLabel(formPanel, "Qualification:", 355, 40);
             AddLabel(formPanel, "Status:", 355, 95);
             AddLabel(formPanel, "Joining Date:", 355, 150);
 
+            // Gender options
             genderComboBox.Items.AddRange(
-                new object[] { "Male", "Female", "Other" });
+                new object[]
+                {
+                    "Male",
+                    "Female",
+                    "Other"
+                }
+            );
 
+            // Specialization options
             specializationComboBox.Items.AddRange(
                 new object[]
                 {
@@ -119,11 +133,19 @@ namespace HospitalManagementSystem.Forms.Doctors
                     "Orthopedics",
                     "Radiology",
                     "Other"
-                });
+                }
+            );
 
+            // Status options
             statusComboBox.Items.AddRange(
-                new object[] { "Available", "Unavailable" });
+                new object[]
+                {
+                    "Available",
+                    "Unavailable"
+                }
+            );
 
+            // Joining date
             joiningDatePicker = new DateTimePicker
             {
                 Location = new Point(495, 145),
@@ -132,6 +154,7 @@ namespace HospitalManagementSystem.Forms.Doctors
                 MaxDate = DateTime.Today
             };
 
+            // Add controls to form panel
             formPanel.Controls.Add(nameTextBox);
             formPanel.Controls.Add(genderComboBox);
             formPanel.Controls.Add(specializationComboBox);
@@ -152,16 +175,20 @@ namespace HospitalManagementSystem.Forms.Doctors
 
             formPanel.Controls.Add(noteLabel);
 
+            // Update button
             updateButton = CreateButton(
                 "Update Doctor",
-                Color.FromArgb(30, 135, 105));
+                Color.FromArgb(30, 135, 105)
+            );
 
             updateButton.Location = new Point(405, 585);
             updateButton.Click += UpdateButton_Click;
 
+            // Cancel button
             cancelButton = CreateButton(
                 "Cancel",
-                Color.FromArgb(180, 65, 65));
+                Color.FromArgb(180, 65, 65)
+            );
 
             cancelButton.Location = new Point(555, 585);
             cancelButton.Click += (sender, e) => Close();
@@ -238,35 +265,91 @@ namespace HospitalManagementSystem.Forms.Doctors
         {
             doctorIdLabel.Text = $"Doctor ID: {doctor.DoctorId}";
 
-            nameTextBox.Text = doctor.FullName;
-            phoneTextBox.Text = doctor.Phone;
-            emailTextBox.Text = doctor.Email;
-            qualificationTextBox.Text = doctor.Qualification;
+            nameTextBox.Text = doctor.FullName ?? string.Empty;
+            phoneTextBox.Text = doctor.Phone ?? string.Empty;
+            emailTextBox.Text = doctor.Email ?? string.Empty;
+            qualificationTextBox.Text =
+                doctor.Qualification ?? string.Empty;
 
-            genderComboBox.SelectedItem = doctor.Gender;
+            SelectComboBoxItem(genderComboBox, doctor.Gender);
 
-            specializationComboBox.SelectedItem =
-                doctor.Specialization;
+            SelectComboBoxItem(
+                specializationComboBox,
+                doctor.Specialization
+            );
 
-            if (!departmentComboBox.Items.Contains(doctor.Department))
+            // Preserve the existing department even if it
+            // is no longer present in the department collection.
+            string currentDepartment = doctor.Department ?? string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(currentDepartment) &&
+                !departmentComboBox.Items.Contains(currentDepartment))
             {
-                departmentComboBox.Items.Add(doctor.Department);
+                departmentComboBox.Items.Add(currentDepartment);
             }
 
-            departmentComboBox.SelectedItem = doctor.Department;
-            statusComboBox.SelectedItem = doctor.Status;
+            SelectComboBoxItem(
+                departmentComboBox,
+                currentDepartment
+            );
 
-            joiningDatePicker.Value =
-                doctor.JoiningDate <= DateTime.Today
-                    ? doctor.JoiningDate
-                    : DateTime.Today;
+            SelectComboBoxItem(statusComboBox, doctor.Status);
+
+            DateTime joiningDate = doctor.JoiningDate;
+
+            if (joiningDate > DateTime.Today)
+            {
+                joiningDate = DateTime.Today;
+            }
+
+            if (joiningDate < joiningDatePicker.MinDate)
+            {
+                joiningDate = joiningDatePicker.MinDate;
+            }
+
+            joiningDatePicker.Value = joiningDate;
+        }
+
+        private void SelectComboBoxItem(
+            ComboBox comboBox,
+            string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                comboBox.SelectedIndex = -1;
+                return;
+            }
+
+            int index = comboBox.FindStringExact(value);
+
+            if (index >= 0)
+            {
+                comboBox.SelectedIndex = index;
+            }
+            else
+            {
+                comboBox.SelectedIndex = -1;
+            }
         }
 
         private bool ValidateForm()
         {
-            if (string.IsNullOrWhiteSpace(nameTextBox.Text))
+            string fullName = nameTextBox.Text.Trim();
+            string phone = phoneTextBox.Text.Trim();
+            string email = emailTextBox.Text.Trim();
+            string qualification = qualificationTextBox.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(fullName))
             {
                 ShowError("Doctor name is required.");
+                nameTextBox.Focus();
+                return false;
+            }
+
+            if (fullName.Length < 3)
+            {
+                ShowError("Doctor name must contain at least 3 characters.");
+                nameTextBox.Focus();
                 return false;
             }
 
@@ -279,23 +362,51 @@ namespace HospitalManagementSystem.Forms.Doctors
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(phoneTextBox.Text))
+            if (string.IsNullOrWhiteSpace(phone))
             {
                 ShowError("Phone number is required.");
+                phoneTextBox.Focus();
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(qualificationTextBox.Text))
+            if (phone.Length < 7 || phone.Length > 20)
+            {
+                ShowError("Enter a valid phone number.");
+                phoneTextBox.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(qualification))
             {
                 ShowError("Qualification is required.");
+                qualificationTextBox.Focus();
                 return false;
             }
 
-            string email = emailTextBox.Text.Trim();
+            if (qualification.Length < 2)
+            {
+                ShowError("Please enter a valid qualification.");
+                qualificationTextBox.Focus();
+                return false;
+            }
 
-            if (!email.Contains('@') || !email.Contains('.'))
+            try
+            {
+                MailAddress mailAddress = new MailAddress(email);
+
+                if (!mailAddress.Address.Equals(
+                    email,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    ShowError("Enter a valid email address.");
+                    emailTextBox.Focus();
+                    return false;
+                }
+            }
+            catch (FormatException)
             {
                 ShowError("Enter a valid email address.");
+                emailTextBox.Focus();
                 return false;
             }
 
@@ -308,7 +419,8 @@ namespace HospitalManagementSystem.Forms.Doctors
                 message,
                 "Validation Error",
                 MessageBoxButtons.OK,
-                MessageBoxIcon.Warning);
+                MessageBoxIcon.Warning
+            );
         }
 
         private void UpdateButton_Click(
@@ -323,17 +435,25 @@ namespace HospitalManagementSystem.Forms.Doctors
             string email = emailTextBox.Text.Trim();
 
             bool duplicateEmail = DoctorForm.Doctors.Any(
-                item => item.DoctorId != doctor.DoctorId &&
-                item.Email.Equals(
-                    email,
-                    StringComparison.OrdinalIgnoreCase));
+                item =>
+                    item.DoctorId != doctor.DoctorId &&
+                    item.Email.Equals(
+                        email,
+                        StringComparison.OrdinalIgnoreCase
+                    )
+            );
 
             if (duplicateEmail)
             {
-                ShowError("Another doctor already uses this email.");
+                ShowError(
+                    "Another doctor already uses this email address."
+                );
+
+                emailTextBox.Focus();
                 return;
             }
 
+            // Update the existing doctor record.
             doctor.FullName = nameTextBox.Text.Trim();
             doctor.Gender = genderComboBox.Text;
             doctor.Specialization = specializationComboBox.Text;
@@ -348,7 +468,8 @@ namespace HospitalManagementSystem.Forms.Doctors
                 "Doctor information updated successfully.",
                 "Update Successful",
                 MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+                MessageBoxIcon.Information
+            );
 
             DialogResult = DialogResult.OK;
             Close();
