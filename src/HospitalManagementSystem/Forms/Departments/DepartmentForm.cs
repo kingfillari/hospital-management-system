@@ -12,18 +12,19 @@ namespace HospitalManagementSystem.Forms.Departments
         public static BindingList<DepartmentRecord> Departments { get; }
             = new BindingList<DepartmentRecord>();
 
-        private Label titleLabel;
-        private Label totalLabel;
-        private Label descriptionLabel;
+        // Controls are initialized inside InitializeComponent().
+        private Label titleLabel = null!;
+        private Label totalLabel = null!;
+        private Label descriptionLabel = null!;
 
-        private TextBox departmentNameTextBox;
-        private TextBox locationTextBox;
-        private TextBox descriptionTextBox;
+        private TextBox departmentNameTextBox = null!;
+        private TextBox locationTextBox = null!;
+        private TextBox descriptionTextBox = null!;
 
-        private Button addButton;
-        private Button viewButton;
-        private Button refreshButton;
-        private Button closeButton;
+        private Button addButton = null!;
+        private Button viewButton = null!;
+        private Button refreshButton = null!;
+        private Button closeButton = null!;
 
         public DepartmentForm()
         {
@@ -219,9 +220,7 @@ namespace HospitalManagementSystem.Forms.Departments
             };
         }
 
-        private void AddButton_Click(
-            object? sender,
-            EventArgs e)
+        private void AddButton_Click(object? sender, EventArgs e)
         {
             string name = departmentNameTextBox.Text.Trim();
             string location = locationTextBox.Text.Trim();
@@ -318,9 +317,7 @@ namespace HospitalManagementSystem.Forms.Departments
                 $"Total Departments: {Departments.Count}";
         }
 
-        private void ViewButton_Click(
-            object? sender,
-            EventArgs e)
+        private void ViewButton_Click(object? sender, EventArgs e)
         {
             using DepartmentListForm form = new DepartmentListForm();
 
@@ -329,9 +326,7 @@ namespace HospitalManagementSystem.Forms.Departments
             UpdateStatistics();
         }
 
-        private void RefreshButton_Click(
-            object? sender,
-            EventArgs e)
+        private void RefreshButton_Click(object? sender, EventArgs e)
         {
             UpdateStatistics();
 
