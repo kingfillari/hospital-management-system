@@ -9,19 +9,19 @@ namespace HospitalManagementSystem.Forms.Departments
 {
     public class DepartmentListForm : Form
     {
-        private DataGridView departmentsGridView;
-        private TextBox searchTextBox;
+        private DataGridView departmentsGridView = null!;
+        private TextBox searchTextBox = null!;
 
-        private Label titleLabel;
-        private Label totalLabel;
+        private Label titleLabel = null!;
+        private Label totalLabel = null!;
 
-        private Button searchButton;
-        private Button refreshButton;
-        private Button editButton;
-        private Button deleteButton;
-        private Button closeButton;
+        private Button searchButton = null!;
+        private Button refreshButton = null!;
+        private Button editButton = null!;
+        private Button deleteButton = null!;
+        private Button closeButton = null!;
 
-        private BindingSource departmentBindingSource;
+        private readonly BindingSource departmentBindingSource;
 
         public DepartmentListForm()
         {
@@ -40,6 +40,7 @@ namespace HospitalManagementSystem.Forms.Departments
             BackColor = Color.FromArgb(245, 247, 250);
             Font = new Font("Segoe UI", 10F);
 
+            // Header
             Panel header = new Panel
             {
                 Dock = DockStyle.Top,
@@ -69,6 +70,7 @@ namespace HospitalManagementSystem.Forms.Departments
             header.Controls.Add(titleLabel);
             header.Controls.Add(totalLabel);
 
+            // Search panel
             Panel searchPanel = new Panel
             {
                 Dock = DockStyle.Top,
@@ -97,14 +99,16 @@ namespace HospitalManagementSystem.Forms.Departments
 
             searchButton = CreateButton(
                 "Search",
-                Color.FromArgb(35, 115, 180));
+                Color.FromArgb(35, 115, 180)
+            );
 
             searchButton.Location = new Point(400, 33);
             searchButton.Click += (sender, e) => ApplySearch();
 
             refreshButton = CreateButton(
                 "Refresh",
-                Color.FromArgb(85, 100, 120));
+                Color.FromArgb(85, 100, 120)
+            );
 
             refreshButton.Location = new Point(515, 33);
             refreshButton.Click += RefreshButton_Click;
@@ -114,6 +118,7 @@ namespace HospitalManagementSystem.Forms.Departments
             searchPanel.Controls.Add(searchButton);
             searchPanel.Controls.Add(refreshButton);
 
+            // Department grid
             departmentsGridView = new DataGridView
             {
                 Dock = DockStyle.Fill,
@@ -130,7 +135,8 @@ namespace HospitalManagementSystem.Forms.Departments
                 AutoSizeColumnsMode =
                     DataGridViewAutoSizeColumnsMode.Fill,
                 EnableHeadersVisualStyles = false,
-                GridColor = Color.FromArgb(225, 230, 235)
+                GridColor = Color.FromArgb(225, 230, 235),
+                Font = new Font("Segoe UI", 9.5F)
             };
 
             departmentsGridView.ColumnHeadersDefaultCellStyle.BackColor =
@@ -159,6 +165,7 @@ namespace HospitalManagementSystem.Forms.Departments
             departmentsGridView.CellDoubleClick +=
                 DepartmentsGridView_CellDoubleClick;
 
+            // Footer
             Panel footer = new Panel
             {
                 Dock = DockStyle.Bottom,
@@ -168,7 +175,8 @@ namespace HospitalManagementSystem.Forms.Departments
 
             editButton = CreateButton(
                 "Edit Department",
-                Color.FromArgb(30, 135, 105));
+                Color.FromArgb(30, 135, 105)
+            );
 
             editButton.Size = new Size(150, 40);
             editButton.Location = new Point(25, 17);
@@ -176,7 +184,8 @@ namespace HospitalManagementSystem.Forms.Departments
 
             deleteButton = CreateButton(
                 "Delete Department",
-                Color.FromArgb(190, 65, 65));
+                Color.FromArgb(190, 65, 65)
+            );
 
             deleteButton.Size = new Size(160, 40);
             deleteButton.Location = new Point(190, 17);
@@ -184,7 +193,8 @@ namespace HospitalManagementSystem.Forms.Departments
 
             closeButton = CreateButton(
                 "Close",
-                Color.FromArgb(90, 100, 115));
+                Color.FromArgb(90, 100, 115)
+            );
 
             closeButton.Size = new Size(110, 40);
             closeButton.Location = new Point(900, 17);
@@ -195,6 +205,7 @@ namespace HospitalManagementSystem.Forms.Departments
             footer.Controls.Add(deleteButton);
             footer.Controls.Add(closeButton);
 
+            // Add controls in docking order
             Controls.Add(departmentsGridView);
             Controls.Add(footer);
             Controls.Add(searchPanel);
@@ -275,6 +286,7 @@ namespace HospitalManagementSystem.Forms.Departments
                 departmentBindingSource.DataSource =
                     DepartmentForm.Departments;
 
+                departmentBindingSource.ResetBindings(false);
                 return;
             }
 
@@ -295,7 +307,8 @@ namespace HospitalManagementSystem.Forms.Departments
 
             departmentBindingSource.DataSource =
                 new BindingList<DepartmentForm.DepartmentRecord>(
-                    filtered);
+                    filtered
+                );
 
             departmentBindingSource.ResetBindings(false);
         }
@@ -311,10 +324,12 @@ namespace HospitalManagementSystem.Forms.Departments
                 "Department records refreshed successfully.",
                 "Refresh Complete",
                 MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+                MessageBoxIcon.Information
+            );
         }
 
-        private DepartmentForm.DepartmentRecord? GetSelectedDepartment()
+        private DepartmentForm.DepartmentRecord?
+            GetSelectedDepartment()
         {
             return departmentsGridView.CurrentRow?.DataBoundItem
                 as DepartmentForm.DepartmentRecord;
@@ -333,12 +348,14 @@ namespace HospitalManagementSystem.Forms.Departments
                     "Please select a department to edit.",
                     "Selection Required",
                     MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                    MessageBoxIcon.Warning
+                );
 
                 return;
             }
 
-            using Form editForm = CreateEditForm(department);
+            using Form editForm =
+                CreateEditForm(department);
 
             if (editForm.ShowDialog(this) == DialogResult.OK)
             {
@@ -366,17 +383,18 @@ namespace HospitalManagementSystem.Forms.Departments
                     "Please select a department to delete.",
                     "Selection Required",
                     MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
+                    MessageBoxIcon.Warning
+                );
 
                 return;
             }
 
             DialogResult result = MessageBox.Show(
-                $"Are you sure you want to delete " +
-                $"{department.Name}?",
+                $"Are you sure you want to delete {department.Name}?",
                 "Confirm Department Deletion",
                 MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning);
+                MessageBoxIcon.Warning
+            );
 
             if (result != DialogResult.Yes)
             {
@@ -392,7 +410,8 @@ namespace HospitalManagementSystem.Forms.Departments
                 "Department deleted successfully.",
                 "Deletion Complete",
                 MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+                MessageBoxIcon.Information
+            );
         }
 
         private void DepartmentsGridView_CellDoubleClick(
@@ -413,24 +432,37 @@ namespace HospitalManagementSystem.Forms.Departments
             {
                 closeButton.Location = new Point(
                     Math.Max(700, ClientSize.Width - 145),
-                    17);
+                    17
+                );
             }
 
             if (totalLabel != null)
             {
                 totalLabel.Location = new Point(
                     Math.Max(600, ClientSize.Width - 275),
-                    35);
+                    35
+                );
             }
         }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                departmentBindingSource.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
+        // Department editing dialog
         private class DepartmentEditDialog : Form
         {
             private readonly DepartmentForm.DepartmentRecord department;
 
-            private TextBox nameTextBox;
-            private TextBox locationTextBox;
-            private TextBox descriptionTextBox;
+            private TextBox nameTextBox = null!;
+            private TextBox locationTextBox = null!;
+            private TextBox descriptionTextBox = null!;
 
             public DepartmentEditDialog(
                 DepartmentForm.DepartmentRecord department)
@@ -449,6 +481,7 @@ namespace HospitalManagementSystem.Forms.Departments
                 FormBorderStyle = FormBorderStyle.FixedDialog;
                 MaximizeBox = false;
                 BackColor = Color.FromArgb(245, 247, 250);
+                Font = new Font("Segoe UI", 9F);
 
                 Label title = new Label
                 {
@@ -458,9 +491,14 @@ namespace HospitalManagementSystem.Forms.Departments
                     Location = new Point(25, 20)
                 };
 
-                Label nameLabel = CreateLabel("Department Name:", 30, 90);
-                Label locationLabel = CreateLabel("Location:", 30, 150);
-                Label descriptionLabel = CreateLabel("Description:", 30, 210);
+                Label nameLabel =
+                    CreateLabel("Department Name:", 30, 90);
+
+                Label locationLabel =
+                    CreateLabel("Location:", 30, 150);
+
+                Label descriptionLabel =
+                    CreateLabel("Description:", 30, 210);
 
                 nameTextBox = new TextBox
                 {
@@ -489,7 +527,8 @@ namespace HospitalManagementSystem.Forms.Departments
                     Size = new Size(140, 40),
                     BackColor = Color.FromArgb(30, 135, 105),
                     ForeColor = Color.White,
-                    FlatStyle = FlatStyle.Flat
+                    FlatStyle = FlatStyle.Flat,
+                    Cursor = Cursors.Hand
                 };
 
                 saveButton.Click += SaveChanges_Click;
@@ -501,7 +540,8 @@ namespace HospitalManagementSystem.Forms.Departments
                     Size = new Size(100, 40),
                     BackColor = Color.FromArgb(180, 65, 65),
                     ForeColor = Color.White,
-                    FlatStyle = FlatStyle.Flat
+                    FlatStyle = FlatStyle.Flat,
+                    Cursor = Cursors.Hand
                 };
 
                 cancelButton.Click += (sender, e) => Close();
@@ -549,17 +589,21 @@ namespace HospitalManagementSystem.Forms.Departments
                         "Department name and location are required.",
                         "Validation Error",
                         MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
+                        MessageBoxIcon.Warning
+                    );
 
                     return;
                 }
 
                 bool duplicate = DepartmentForm.Departments.Any(
-                    item => item.DepartmentId != department.DepartmentId
-                    &&
-                    item.Name.Equals(
-                        name,
-                        StringComparison.OrdinalIgnoreCase));
+                    item =>
+                        item.DepartmentId != department.DepartmentId
+                        &&
+                        item.Name.Equals(
+                            name,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                );
 
                 if (duplicate)
                 {
@@ -567,7 +611,8 @@ namespace HospitalManagementSystem.Forms.Departments
                         "Another department already uses this name.",
                         "Duplicate Department",
                         MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
+                        MessageBoxIcon.Warning
+                    );
 
                     return;
                 }
@@ -581,7 +626,8 @@ namespace HospitalManagementSystem.Forms.Departments
                     "Department updated successfully.",
                     "Update Complete",
                     MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                    MessageBoxIcon.Information
+                );
 
                 DialogResult = DialogResult.OK;
                 Close();
