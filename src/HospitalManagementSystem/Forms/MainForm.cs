@@ -6,34 +6,57 @@ using System.Windows.Forms;
 using HospitalManagementSystem.Forms.Doctors;
 using HospitalManagementSystem.Forms.Departments;
 using HospitalManagementSystem.Forms.Patients;
+using HospitalManagementSystem.Forms.Appointments;
+using HospitalManagementSystem.Forms.Admissions;
+using HospitalManagementSystem.Forms.Billing;
+using HospitalManagementSystem.Forms.Reports;
 
 namespace HospitalManagementSystem.Forms
 {
     public class MainForm : Form
     {
-        private Panel sidebarPanel;
-        private Panel headerPanel;
-        private Panel contentPanel;
+        private Panel sidebarPanel = null!;
+        private Panel headerPanel = null!;
+        private Panel contentPanel = null!;
+        private Panel navigationPanel = null!;
 
-        private Label applicationTitleLabel;
-        private Label pageTitleLabel;
-        private Label welcomeLabel;
+        private Label applicationTitleLabel = null!;
+        private Label pageTitleLabel = null!;
+        private Label welcomeLabel = null!;
+        private Label dateLabel = null!;
 
-        private Button dashboardButton;
-        private Button patientsButton;
-        private Button doctorsButton;
-        private Button departmentsButton;
-        private Button appointmentsButton;
-        private Button admissionsButton;
-        private Button staffButton;
-        private Button reportsButton;
-        private Button logoutButton;
+        private Button dashboardButton = null!;
+        private Button patientsButton = null!;
+        private Button doctorsButton = null!;
+        private Button departmentsButton = null!;
+        private Button appointmentsButton = null!;
+        private Button admissionsButton = null!;
+        private Button billingButton = null!;
+        private Button staffButton = null!;
+        private Button reportsButton = null!;
+        private Button logoutButton = null!;
 
         private readonly string username;
 
+        private readonly Color sidebarColor =
+            Color.FromArgb(25, 42, 65);
+
+        private readonly Color navigationColor =
+            Color.FromArgb(35, 55, 80);
+
+        private readonly Color accentColor =
+            Color.FromArgb(35, 115, 175);
+
+        private readonly Color backgroundColor =
+            Color.FromArgb(245, 247, 250);
+
+        private Button? activeButton;
+
         public MainForm(string username)
         {
-            this.username = username;
+            this.username = string.IsNullOrWhiteSpace(username)
+                ? "User"
+                : username.Trim();
 
             InitializeComponent();
             ShowDashboard();
@@ -41,25 +64,53 @@ namespace HospitalManagementSystem.Forms
 
         private void InitializeComponent()
         {
-            Text = "Hospital Management System";
+            Text = "HospitalPro | Hospital Management System";
             Size = new Size(1400, 850);
             MinimumSize = new Size(1100, 700);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(245, 247, 250);
+            BackColor = backgroundColor;
             Font = new Font("Segoe UI", 10F);
+            FormBorderStyle = FormBorderStyle.Sizable;
 
             sidebarPanel = new Panel
             {
                 Dock = DockStyle.Left,
                 Width = 250,
-                BackColor = Color.FromArgb(25, 42, 65)
+                BackColor = sidebarColor
             };
 
+            headerPanel = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 85,
+                BackColor = Color.White,
+                Padding = new Padding(25)
+            };
+
+            contentPanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = backgroundColor,
+                Padding = new Padding(20)
+            };
+
+            CreateSidebar();
+            CreateHeader();
+
+            Controls.Add(contentPanel);
+            Controls.Add(headerPanel);
+            Controls.Add(sidebarPanel);
+
+            Resize += MainForm_Resize;
+        }
+
+        private void CreateSidebar()
+        {
             applicationTitleLabel = new Label
             {
                 Text = "HOSPITAL\nMANAGEMENT",
-                Location = new Point(20, 25),
-                Size = new Size(210, 75),
+                Location = new Point(20, 20),
+                Size = new Size(210, 80),
                 Font = new Font("Segoe UI", 17F, FontStyle.Bold),
                 ForeColor = Color.White,
                 TextAlign = ContentAlignment.MiddleCenter
@@ -68,35 +119,60 @@ namespace HospitalManagementSystem.Forms
             Label navigationLabel = new Label
             {
                 Text = "MAIN NAVIGATION",
-                Location = new Point(22, 120),
+                Location = new Point(22, 115),
                 Size = new Size(200, 25),
                 ForeColor = Color.FromArgb(165, 180, 200),
                 Font = new Font("Segoe UI", 8.5F, FontStyle.Bold)
             };
 
+            navigationPanel = new Panel
+            {
+                Location = new Point(0, 150),
+                Width = sidebarPanel.Width,
+                Height = 600,
+                Anchor = AnchorStyles.Top |
+                         AnchorStyles.Bottom |
+                         AnchorStyles.Left,
+                AutoScroll = true,
+                BackColor = sidebarColor
+            };
+
+            int top = 10;
+
             dashboardButton = CreateNavigationButton(
-                "Dashboard", 160);
+                "Dashboard", top);
+            top += 52;
 
             patientsButton = CreateNavigationButton(
-                "Patients", 215);
+                "Patients", top);
+            top += 52;
 
             doctorsButton = CreateNavigationButton(
-                "Doctors", 270);
+                "Doctors", top);
+            top += 52;
 
             departmentsButton = CreateNavigationButton(
-                "Departments", 325);
+                "Departments", top);
+            top += 52;
 
             appointmentsButton = CreateNavigationButton(
-                "Appointments", 380);
+                "Appointments", top);
+            top += 52;
 
             admissionsButton = CreateNavigationButton(
-                "Admissions", 435);
+                "Admissions", top);
+            top += 52;
+
+            billingButton = CreateNavigationButton(
+                "Billing", top);
+            top += 52;
 
             staffButton = CreateNavigationButton(
-                "Staff Management", 490);
+                "Staff Management", top);
+            top += 52;
 
             reportsButton = CreateNavigationButton(
-                "Reports", 545);
+                "Reports", top);
 
             dashboardButton.Click +=
                 (sender, e) => ShowDashboard();
@@ -111,45 +187,87 @@ namespace HospitalManagementSystem.Forms
                 (sender, e) => OpenDepartments();
 
             appointmentsButton.Click +=
-                (sender, e) => ShowComingSoon("Appointments");
+                (sender, e) => OpenAppointments();
 
             admissionsButton.Click +=
-                (sender, e) => ShowComingSoon("Admissions");
+                (sender, e) => OpenAdmissions();
+
+            billingButton.Click +=
+                (sender, e) => OpenBilling();
 
             staffButton.Click +=
                 (sender, e) => ShowComingSoon("Staff Management");
 
             reportsButton.Click +=
-                (sender, e) => ShowComingSoon("Reports");
+                (sender, e) => OpenReports();
+
+            navigationPanel.Controls.AddRange(new Control[]
+            {
+                dashboardButton,
+                patientsButton,
+                doctorsButton,
+                departmentsButton,
+                appointmentsButton,
+                admissionsButton,
+                billingButton,
+                staffButton,
+                reportsButton
+            });
 
             logoutButton = CreateNavigationButton(
-                "Logout", 745);
+                "Logout", 0);
 
-            logoutButton.BackColor =
-                Color.FromArgb(155, 55, 65);
+            logoutButton.BackColor = Color.FromArgb(155, 55, 65);
+            logoutButton.Anchor =
+                AnchorStyles.Bottom | AnchorStyles.Left;
 
+            logoutButton.Location = new Point(15, 0);
             logoutButton.Click += LogoutButton_Click;
 
             sidebarPanel.Controls.Add(applicationTitleLabel);
             sidebarPanel.Controls.Add(navigationLabel);
-            sidebarPanel.Controls.Add(dashboardButton);
-            sidebarPanel.Controls.Add(patientsButton);
-            sidebarPanel.Controls.Add(doctorsButton);
-            sidebarPanel.Controls.Add(departmentsButton);
-            sidebarPanel.Controls.Add(appointmentsButton);
-            sidebarPanel.Controls.Add(admissionsButton);
-            sidebarPanel.Controls.Add(staffButton);
-            sidebarPanel.Controls.Add(reportsButton);
+            sidebarPanel.Controls.Add(navigationPanel);
             sidebarPanel.Controls.Add(logoutButton);
 
-            headerPanel = new Panel
+            sidebarPanel.Resize += (sender, e) =>
             {
-                Dock = DockStyle.Top,
-                Height = 85,
-                BackColor = Color.White,
-                Padding = new Padding(25)
+                navigationPanel.Width = sidebarPanel.ClientSize.Width;
+                navigationPanel.Height =
+                    Math.Max(100, sidebarPanel.ClientSize.Height - 225);
+
+                logoutButton.Location = new Point(
+                    15,
+                    sidebarPanel.ClientSize.Height - 60);
+            };
+        }
+
+        private Button CreateNavigationButton(
+            string text,
+            int top)
+        {
+            Button button = new Button
+            {
+                Text = "   " + text,
+                Location = new Point(15, top),
+                Size = new Size(220, 43),
+                BackColor = navigationColor,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(10, 0, 0, 0),
+                Font = new Font("Segoe UI", 9.5F),
+                Cursor = Cursors.Hand
             };
 
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor =
+                Color.FromArgb(50, 80, 110);
+
+            return button;
+        }
+
+        private void CreateHeader()
+        {
             pageTitleLabel = new Label
             {
                 Text = "Dashboard",
@@ -161,48 +279,49 @@ namespace HospitalManagementSystem.Forms
 
             welcomeLabel = new Label
             {
-                Text = $"Welcome, {username}",
-                Location = new Point(850, 30),
+                Text = "Welcome, " + username,
                 AutoSize = true,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(45, 100, 150)
             };
 
+            dateLabel = new Label
+            {
+                Text = DateTime.Now.ToString("dd MMM yyyy"),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9F),
+                ForeColor = Color.Gray
+            };
+
             headerPanel.Controls.Add(pageTitleLabel);
             headerPanel.Controls.Add(welcomeLabel);
+            headerPanel.Controls.Add(dateLabel);
 
-            contentPanel = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(245, 247, 250),
-                Padding = new Padding(20)
-            };
-
-            Controls.Add(contentPanel);
-            Controls.Add(headerPanel);
-            Controls.Add(sidebarPanel);
-
-            Resize += MainForm_Resize;
+            PositionHeaderLabels();
         }
 
-        private Button CreateNavigationButton(
-            string text,
-            int top)
+        private void PositionHeaderLabels()
         {
-            return new Button
+            if (welcomeLabel == null || dateLabel == null ||
+                headerPanel == null)
             {
-                Text = text,
-                Location = new Point(15, top),
-                Size = new Size(220, 43),
-                BackColor = Color.FromArgb(35, 55, 80),
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(15, 0, 0, 0),
-                Font = new Font("Segoe UI", 9.5F),
-                Cursor = Cursors.Hand
-            };
+                return;
+            }
+
+            welcomeLabel.Location = new Point(
+                Math.Max(400, headerPanel.ClientSize.Width -
+                    welcomeLabel.Width - 30),
+                18);
+
+            dateLabel.Location = new Point(
+                Math.Max(400, headerPanel.ClientSize.Width -
+                    dateLabel.Width - 30),
+                43);
+        }
+
+        private void MainForm_Resize(object? sender, EventArgs e)
+        {
+            PositionHeaderLabels();
         }
 
         private void SetPageTitle(string title)
@@ -210,56 +329,116 @@ namespace HospitalManagementSystem.Forms
             pageTitleLabel.Text = title;
         }
 
-        private void ShowDashboard()
+        private void SetActiveButton(Button button)
         {
-            SetPageTitle("Dashboard");
+            if (activeButton != null)
+            {
+                activeButton.BackColor = navigationColor;
+            }
 
+            activeButton = button;
+            activeButton.BackColor = accentColor;
+        }
+
+        private void DisplayPage(Control page, string title)
+        {
+            SetPageTitle(title);
             contentPanel.Controls.Clear();
 
-            DashboardForm dashboard = new DashboardForm
-            {
-                Dock = DockStyle.Fill
-            };
+            page.Dock = DockStyle.Fill;
+            contentPanel.Controls.Add(page);
+            page.BringToFront();
+        }
 
-            contentPanel.Controls.Add(dashboard);
+        private void ShowDashboard()
+        {
+            SetActiveButton(dashboardButton);
+
+            DashboardForm dashboard = new DashboardForm();
+
+            DisplayPage(dashboard, "Dashboard");
         }
 
         private void OpenPatients()
         {
+            SetActiveButton(patientsButton);
             SetPageTitle("Patient Management");
 
-            using PatientForm patientForm = new PatientForm();
-
-            patientForm.ShowDialog(this);
+            using PatientForm form = new PatientForm();
+            form.ShowDialog(this);
 
             ShowDashboard();
         }
 
         private void OpenDoctors()
         {
+            SetActiveButton(doctorsButton);
             SetPageTitle("Doctor Management");
 
-            using DoctorForm doctorForm = new DoctorForm();
-
-            doctorForm.ShowDialog(this);
+            using DoctorForm form = new DoctorForm();
+            form.ShowDialog(this);
 
             ShowDashboard();
         }
 
         private void OpenDepartments()
         {
+            SetActiveButton(departmentsButton);
             SetPageTitle("Department Management");
 
-            using DepartmentForm departmentForm =
-                new DepartmentForm();
+            using DepartmentForm form = new DepartmentForm();
+            form.ShowDialog(this);
 
-            departmentForm.ShowDialog(this);
+            ShowDashboard();
+        }
+
+        private void OpenAppointments()
+        {
+            SetActiveButton(appointmentsButton);
+            SetPageTitle("Appointment Management");
+
+            using AppointmentForm form = new AppointmentForm();
+            form.ShowDialog(this);
+
+            ShowDashboard();
+        }
+
+        private void OpenAdmissions()
+        {
+            SetActiveButton(admissionsButton);
+            SetPageTitle("Admission Management");
+
+            using AdmissionForm form = new AdmissionForm();
+            form.ShowDialog(this);
+
+            ShowDashboard();
+        }
+
+        private void OpenBilling()
+        {
+            SetActiveButton(billingButton);
+            SetPageTitle("Billing Management");
+
+            using BillingForm form = new BillingForm();
+            form.ShowDialog(this);
+
+            ShowDashboard();
+        }
+
+        private void OpenReports()
+        {
+            SetActiveButton(reportsButton);
+            SetPageTitle("Hospital Reports");
+
+            using ReportsForm form = new ReportsForm();
+            form.ShowDialog(this);
 
             ShowDashboard();
         }
 
         private void ShowComingSoon(string moduleName)
         {
+            SetActiveButton(staffButton);
             SetPageTitle(moduleName);
 
             contentPanel.Controls.Clear();
@@ -267,7 +446,8 @@ namespace HospitalManagementSystem.Forms
             Panel panel = new Panel
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.White
+                BackColor = Color.White,
+                Padding = new Padding(40)
             };
 
             Label title = new Label
@@ -288,8 +468,24 @@ namespace HospitalManagementSystem.Forms
                 Location = new Point(45, 110)
             };
 
+            Button dashboardAction = new Button
+            {
+                Text = "Return to Dashboard",
+                Location = new Point(45, 165),
+                Size = new Size(190, 42),
+                BackColor = accentColor,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand
+            };
+
+            dashboardAction.FlatAppearance.BorderSize = 0;
+            dashboardAction.Click +=
+                (sender, e) => ShowDashboard();
+
             panel.Controls.Add(title);
             panel.Controls.Add(message);
+            panel.Controls.Add(dashboardAction);
 
             contentPanel.Controls.Add(panel);
         }
@@ -307,18 +503,6 @@ namespace HospitalManagementSystem.Forms
             if (result == DialogResult.Yes)
             {
                 Close();
-            }
-        }
-
-        private void MainForm_Resize(
-            object? sender,
-            EventArgs e)
-        {
-            if (welcomeLabel != null && headerPanel != null)
-            {
-                welcomeLabel.Location = new Point(
-                    Math.Max(400, headerPanel.ClientSize.Width - 230),
-                    30);
             }
         }
     }
