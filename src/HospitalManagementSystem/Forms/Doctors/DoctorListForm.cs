@@ -9,18 +9,18 @@ namespace HospitalManagementSystem.Forms.Doctors
 {
     public class DoctorListForm : Form
     {
-        private DataGridView doctorsGridView;
-        private TextBox searchTextBox;
-        private Label titleLabel;
-        private Label totalLabel;
+        private DataGridView doctorsGridView = null!;
+        private TextBox searchTextBox = null!;
+        private Label titleLabel = null!;
+        private Label totalLabel = null!;
 
-        private Button searchButton;
-        private Button refreshButton;
-        private Button editButton;
-        private Button deleteButton;
-        private Button closeButton;
+        private Button searchButton = null!;
+        private Button refreshButton = null!;
+        private Button editButton = null!;
+        private Button deleteButton = null!;
+        private Button closeButton = null!;
 
-        private BindingSource doctorBindingSource;
+        private readonly BindingSource doctorBindingSource;
 
         public DoctorListForm()
         {
@@ -273,24 +273,31 @@ namespace HospitalManagementSystem.Forms.Doctors
             if (string.IsNullOrWhiteSpace(value))
             {
                 doctorBindingSource.DataSource = DoctorForm.Doctors;
+                doctorBindingSource.ResetBindings(false);
+                UpdateTotal();
                 return;
             }
 
             var filtered = DoctorForm.Doctors
                 .Where(doctor =>
-                    doctor.DoctorId.ToString().Contains(value,
+                    doctor.DoctorId.ToString().Contains(
+                        value,
                         StringComparison.OrdinalIgnoreCase)
                     ||
-                    doctor.FullName.Contains(value,
+                    doctor.FullName.Contains(
+                        value,
                         StringComparison.OrdinalIgnoreCase)
                     ||
-                    doctor.Specialization.Contains(value,
+                    doctor.Specialization.Contains(
+                        value,
                         StringComparison.OrdinalIgnoreCase)
                     ||
-                    doctor.Department.Contains(value,
+                    doctor.Department.Contains(
+                        value,
                         StringComparison.OrdinalIgnoreCase)
                     ||
-                    doctor.Phone.Contains(value,
+                    doctor.Phone.Contains(
+                        value,
                         StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
@@ -333,6 +340,7 @@ namespace HospitalManagementSystem.Forms.Doctors
                     "Selection Required",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
+
                 return;
             }
 
@@ -358,6 +366,7 @@ namespace HospitalManagementSystem.Forms.Doctors
                     "Selection Required",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
+
                 return;
             }
 
@@ -412,6 +421,16 @@ namespace HospitalManagementSystem.Forms.Doctors
                     Math.Max(600, ClientSize.Width - 270),
                     35);
             }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                doctorBindingSource.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
     }
 }
