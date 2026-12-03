@@ -8,23 +8,23 @@ namespace HospitalManagementSystem.Forms.Doctors
 {
     public class DoctorForm : Form
     {
-        public static BindingList<DoctorRecord> Doctors { get; }
-            = new BindingList<DoctorRecord>();
+        public static BindingList<DoctorRecord> Doctors { get; } =
+            new BindingList<DoctorRecord>();
 
-        private Label titleLabel;
-        private Label subtitleLabel;
-        private Label totalDoctorsLabel;
-        private Label activeDoctorsLabel;
-        private Label informationLabel;
+        private Label titleLabel = null!;
+        private Label subtitleLabel = null!;
+        private Label totalDoctorsLabel = null!;
+        private Label activeDoctorsLabel = null!;
+        private Label informationLabel = null!;
 
-        private Button addDoctorButton;
-        private Button viewDoctorsButton;
-        private Button refreshButton;
-        private Button closeButton;
+        private Button addDoctorButton = null!;
+        private Button viewDoctorsButton = null!;
+        private Button refreshButton = null!;
+        private Button closeButton = null!;
 
-        private Panel headerPanel;
-        private Panel statisticsPanel;
-        private Panel actionPanel;
+        private Panel headerPanel = null!;
+        private Panel statisticsPanel = null!;
+        private Panel actionPanel = null!;
 
         public DoctorForm()
         {
@@ -236,12 +236,14 @@ namespace HospitalManagementSystem.Forms.Doctors
         public void UpdateStatistics()
         {
             int total = Doctors.Count;
-
             int available = 0;
 
             foreach (DoctorRecord doctor in Doctors)
             {
-                if (doctor.Status == "Available")
+                if (string.Equals(
+                    doctor.Status,
+                    "Available",
+                    StringComparison.OrdinalIgnoreCase))
                 {
                     available++;
                 }
