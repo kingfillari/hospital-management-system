@@ -9,26 +9,29 @@ namespace HospitalManagementSystem.Forms.Patients
 {
     public class PatientListForm : Form
     {
-        private Label titleLabel;
-        private Label subtitleLabel;
-        private Label totalPatientsLabel;
-        private Label searchLabel;
+        // Controls are initialized inside InitializeComponent().
+        // null! tells the compiler that initialization happens
+        // before these controls are accessed.
+        private Label titleLabel = null!;
+        private Label subtitleLabel = null!;
+        private Label totalPatientsLabel = null!;
+        private Label searchLabel = null!;
 
-        private TextBox searchTextBox;
+        private TextBox searchTextBox = null!;
 
-        private Button searchButton;
-        private Button refreshButton;
-        private Button editButton;
-        private Button deleteButton;
-        private Button closeButton;
+        private Button searchButton = null!;
+        private Button refreshButton = null!;
+        private Button editButton = null!;
+        private Button deleteButton = null!;
+        private Button closeButton = null!;
 
-        private DataGridView patientsGridView;
+        private DataGridView patientsGridView = null!;
 
-        private Panel headerPanel;
-        private Panel searchPanel;
-        private Panel footerPanel;
+        private Panel headerPanel = null!;
+        private Panel searchPanel = null!;
+        private Panel footerPanel = null!;
 
-        private BindingSource patientBindingSource;
+        private readonly BindingSource patientBindingSource;
 
         public PatientListForm()
         {
@@ -47,6 +50,7 @@ namespace HospitalManagementSystem.Forms.Patients
             BackColor = Color.FromArgb(245, 247, 250);
             Font = new Font("Segoe UI", 10F);
 
+            // Header panel
             headerPanel = new Panel
             {
                 Dock = DockStyle.Top,
@@ -87,6 +91,7 @@ namespace HospitalManagementSystem.Forms.Patients
             headerPanel.Controls.Add(subtitleLabel);
             headerPanel.Controls.Add(totalPatientsLabel);
 
+            // Search panel
             searchPanel = new Panel
             {
                 Dock = DockStyle.Top,
@@ -135,6 +140,7 @@ namespace HospitalManagementSystem.Forms.Patients
             searchPanel.Controls.Add(searchButton);
             searchPanel.Controls.Add(refreshButton);
 
+            // Patient data grid
             patientsGridView = new DataGridView
             {
                 Dock = DockStyle.Fill,
@@ -180,6 +186,7 @@ namespace HospitalManagementSystem.Forms.Patients
             patientsGridView.CellDoubleClick +=
                 PatientsGridView_CellDoubleClick;
 
+            // Footer panel
             footerPanel = new Panel
             {
                 Dock = DockStyle.Bottom,
@@ -220,6 +227,7 @@ namespace HospitalManagementSystem.Forms.Patients
             footerPanel.Controls.Add(deleteButton);
             footerPanel.Controls.Add(closeButton);
 
+            // Add controls in docking order
             Controls.Add(patientsGridView);
             Controls.Add(footerPanel);
             Controls.Add(searchPanel);
@@ -281,7 +289,6 @@ namespace HospitalManagementSystem.Forms.Patients
         private void LoadPatients()
         {
             patientBindingSource.DataSource = PatientForm.Patients;
-
             patientsGridView.DataSource = patientBindingSource;
 
             UpdatePatientCount();
@@ -290,7 +297,6 @@ namespace HospitalManagementSystem.Forms.Patients
         private void UpdatePatientCount()
         {
             int total = PatientForm.Patients.Count;
-
             totalPatientsLabel.Text = $"Total Patients: {total}";
         }
 
@@ -315,20 +321,26 @@ namespace HospitalManagementSystem.Forms.Patients
             if (string.IsNullOrWhiteSpace(searchValue))
             {
                 patientBindingSource.DataSource = PatientForm.Patients;
+                patientBindingSource.ResetBindings(false);
                 return;
             }
 
             var filteredPatients = PatientForm.Patients
                 .Where(patient =>
-                    patient.PatientId.ToString()
-                        .Contains(searchValue,
-                            StringComparison.OrdinalIgnoreCase)
+                    patient.PatientId.ToString().Contains(
+                        searchValue,
+                        StringComparison.OrdinalIgnoreCase
+                    )
                     ||
-                    patient.FullName.Contains(searchValue,
-                        StringComparison.OrdinalIgnoreCase)
+                    patient.FullName.Contains(
+                        searchValue,
+                        StringComparison.OrdinalIgnoreCase
+                    )
                     ||
-                    patient.Phone.Contains(searchValue,
-                        StringComparison.OrdinalIgnoreCase))
+                    patient.Phone.Contains(
+                        searchValue,
+                        StringComparison.OrdinalIgnoreCase
+                    ))
                 .ToList();
 
             patientBindingSource.DataSource =
@@ -462,13 +474,23 @@ namespace HospitalManagementSystem.Forms.Patients
                 );
             }
 
-            if (closeButton != null)
+            if (closeButton != null && footerPanel != null)
             {
                 closeButton.Location = new Point(
                     Math.Max(700, footerPanel.ClientSize.Width - 135),
                     18
                 );
             }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                patientBindingSource.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
     }
 }
