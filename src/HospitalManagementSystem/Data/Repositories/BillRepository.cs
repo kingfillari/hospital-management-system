@@ -17,7 +17,8 @@ namespace HospitalManagementSystem.Data.Repositories
             ArgumentNullException.ThrowIfNull(bill);
 
             if (!bill.IsValid())
-                throw new ArgumentException("Bill information is invalid.");
+                throw new ArgumentException(
+                    "Bill information is invalid.");
 
             if (InvoiceNumberExists(bill.InvoiceNumber))
                 throw new InvalidOperationException(
@@ -55,19 +56,19 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public List<Bill> GetPaidBills()
         {
-            return Find(bill => bill.IsPaid);
+            return Find(bill => bill.IsPaid());
         }
 
         public List<Bill> GetUnpaidBills()
         {
             return Find(bill =>
-                !bill.IsPaid && bill.Balance > 0);
+                !bill.IsPaid() && bill.Balance > 0);
         }
 
         public List<Bill> GetOverdueBills()
         {
             return Find(bill =>
-                bill.IsOverdue && bill.Balance > 0);
+                bill.IsOverdue() && bill.Balance > 0);
         }
 
         public List<Bill> SearchBills(string term)
