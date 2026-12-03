@@ -33,9 +33,11 @@ namespace HospitalManagementSystem.Validators
             ValidateBedNumber(admission.BedNumber);
             ValidateRoomNumber(admission.RoomNumber);
             ValidateAdmissionDate(admission.AdmissionDate);
+
             ValidateDischargeDate(
                 admission.AdmissionDate,
                 admission.DischargeDate);
+
             ValidateAdmissionReason(admission.AdmissionReason);
             ValidateStatus(admission.Status);
             ValidateDiagnosis(admission.Diagnosis);
@@ -81,9 +83,10 @@ namespace HospitalManagementSystem.Validators
                 errors.Add("Select a valid department.");
         }
 
-        public void ValidateDoctor(int doctorId)
+        // DoctorId is nullable because assigning a doctor is optional.
+        public void ValidateDoctor(int? doctorId)
         {
-            if (doctorId < 0)
+            if (doctorId.HasValue && doctorId.Value < 0)
                 errors.Add("Doctor selection is invalid.");
         }
 
@@ -120,7 +123,8 @@ namespace HospitalManagementSystem.Validators
                 errors.Add("Admission date cannot be in the future.");
 
             if (admissionDate.Date < DateTime.Today.AddYears(-10))
-                errors.Add("Admission date is outside the supported range.");
+                errors.Add(
+                    "Admission date is outside the supported range.");
         }
 
         public void ValidateDischargeDate(
@@ -131,8 +135,10 @@ namespace HospitalManagementSystem.Validators
                 return;
 
             if (dischargeDate.Value < admissionDate)
+            {
                 errors.Add(
                     "Discharge date cannot precede admission date.");
+            }
 
             if (dischargeDate.Value > DateTime.Now)
                 errors.Add("Discharge date cannot be in the future.");
@@ -150,7 +156,8 @@ namespace HospitalManagementSystem.Validators
                 errors.Add("Admission reason is too short.");
 
             if (reason.Trim().Length > 2000)
-                errors.Add("Admission reason cannot exceed 2000 characters.");
+                errors.Add(
+                    "Admission reason cannot exceed 2000 characters.");
         }
 
         public void ValidateStatus(string? status)
@@ -194,7 +201,7 @@ namespace HospitalManagementSystem.Validators
             if (admission == null)
                 return false;
 
-            return admission.IsCurrentlyAdmitted;
+            return admission.IsCurrentlyAdmitted();
         }
 
         public bool CanBeDischarged(Admission? admission)
@@ -202,7 +209,7 @@ namespace HospitalManagementSystem.Validators
             if (admission == null)
                 return false;
 
-            return admission.IsCurrentlyAdmitted &&
+            return admission.IsCurrentlyAdmitted() &&
                    !admission.DischargeDate.HasValue;
         }
 
