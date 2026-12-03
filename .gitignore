@@ -1,0 +1,79 @@
+# Visual Studio / .NET
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# Build and test outputs
+TestResults/
+coverage/
+coverage.*
+*.trx
+*.coverage
+*.coveragexml
+
+# IDE and editor files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.Development.local.json
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+*.temp
+*.bak
+*.old
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# User-generated exports and documents
+exports/
+documents/
+uploads/
+*.csv
+*.xlsx
+
+# Database backups and temporary SQLite files
+database/backups/*
+!database/backups/.gitkeep
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+
+# Keep the explicitly versioned development database only if desired.
+# Uncomment the next line if database/hospital.db should not be committed:
+# database/hospital.db
+
+# Generated installers and packages
+publish/
+artifacts/
+*.msi
+*.exe
+*.zip
+*.nupkg
+
+# Generated documentation intermediates
+docs/~*
