@@ -148,11 +148,13 @@ namespace HospitalManagementSystem.Services
         {
             ValidateDateRange(startDate, endDate);
 
-            List<Bill> bills = GetBillingReport(startDate, endDate);
+            List<Bill> bills =
+                GetBillingReport(startDate, endDate);
 
+            // IsCompleted is a method, so invoke it.
             List<Payment> payments =
                 GetPaymentReport(startDate, endDate)
-                    .Where(payment => payment.IsCompleted)
+                    .Where(payment => payment.IsCompleted())
                     .ToList();
 
             return new FinancialReport
@@ -173,6 +175,10 @@ namespace HospitalManagementSystem.Services
         public DepartmentPerformanceReport GetDepartmentPerformance(
             int departmentId)
         {
+            if (departmentId <= 0)
+                throw new ArgumentException(
+                    "A valid department ID is required.");
+
             Department? department =
                 departmentRepository.GetById(departmentId);
 
