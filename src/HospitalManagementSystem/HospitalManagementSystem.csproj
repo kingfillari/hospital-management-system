@@ -13,6 +13,8 @@
     <RootNamespace>HospitalManagementSystem</RootNamespace>
     <AssemblyName>HospitalManagementSystem</AssemblyName>
 
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+
   </PropertyGroup>
 
   <ItemGroup>

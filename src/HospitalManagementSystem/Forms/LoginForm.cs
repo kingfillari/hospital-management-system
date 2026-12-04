@@ -32,22 +32,21 @@ namespace HospitalManagementSystem.Forms
             Text = "HospitalPro | Hospital Management System Login";
             StartPosition = FormStartPosition.CenterScreen;
             Size = new Size(1050, 700);
-            MinimumSize = new Size(850, 600);
+            MinimumSize = new Size(850, 650);
             BackColor = Color.FromArgb(245, 247, 250);
             Font = new Font("Segoe UI", 10F);
             FormBorderStyle = FormBorderStyle.Sizable;
             MaximizeBox = true;
+            AutoScaleMode = AutoScaleMode.Dpi;
 
             Panel container = new Panel
             {
-                Size = new Size(420, 490),
+                Size = new Size(420, 530),
                 BackColor = Color.White,
-                Anchor = AnchorStyles.None,
-                Padding = new Padding(35)
+                Anchor = AnchorStyles.None
             };
 
             Controls.Add(container);
-
             CenterContainer(container);
 
             Resize += (sender, e) =>
@@ -55,73 +54,95 @@ namespace HospitalManagementSystem.Forms
                 CenterContainer(container);
             };
 
+            // Application title
             Label titleLabel = new Label
             {
                 Text = "HOSPITALPRO",
                 Font = new Font("Segoe UI", 25F, FontStyle.Bold),
                 ForeColor = primaryColor,
-                AutoSize = true,
-                Location = new Point(40, 35)
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Location = new Point(43, 24),
+                Size = new Size(334, 58),
+                UseCompatibleTextRendering = true
             };
 
+            // Application subtitle
             Label subtitleLabel = new Label
             {
                 Text = "Hospital Management System",
                 Font = new Font("Segoe UI", 10F),
                 ForeColor = Color.Gray,
-                AutoSize = true,
-                Location = new Point(43, 82)
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Location = new Point(43, 83),
+                Size = new Size(334, 36),
+                UseCompatibleTextRendering = true
             };
 
+            // Welcome heading
             Label welcomeLabel = new Label
             {
                 Text = "Welcome Back!",
                 Font = new Font("Segoe UI", 18F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(35, 45, 65),
-                AutoSize = true,
-                Location = new Point(43, 145)
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Location = new Point(43, 137),
+                Size = new Size(334, 50),
+                UseCompatibleTextRendering = true
             };
 
+            // Welcome description
             Label descriptionLabel = new Label
             {
                 Text = "Please sign in to access your account.",
                 Font = new Font("Segoe UI", 9F),
                 ForeColor = Color.Gray,
-                AutoSize = true,
-                Location = new Point(43, 182)
+                AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Location = new Point(43, 187),
+                Size = new Size(334, 36),
+                UseCompatibleTextRendering = true
             };
 
             Label usernameLabel = CreateLabel(
-                "Username", 43, 230);
+                "Username", 43, 238);
 
             usernameTextBox = new TextBox
             {
-                Location = new Point(43, 255),
-                Size = new Size(330, 38),
+                Location = new Point(43, 263),
+                Size = new Size(330, 36),
                 Font = new Font("Segoe UI", 11F),
                 BorderStyle = BorderStyle.FixedSingle,
                 PlaceholderText = "Enter your username",
-                MaxLength = 50
+                MaxLength = 50,
+                Anchor = AnchorStyles.Top |
+                         AnchorStyles.Left |
+                         AnchorStyles.Right
             };
 
             Label passwordLabel = CreateLabel(
-                "Password", 43, 310);
+                "Password", 43, 313);
 
             passwordTextBox = new TextBox
             {
-                Location = new Point(43, 335),
-                Size = new Size(330, 38),
+                Location = new Point(43, 338),
+                Size = new Size(330, 36),
                 Font = new Font("Segoe UI", 11F),
                 BorderStyle = BorderStyle.FixedSingle,
                 PlaceholderText = "Enter your password",
                 UseSystemPasswordChar = true,
-                MaxLength = 128
+                MaxLength = 128,
+                Anchor = AnchorStyles.Top |
+                         AnchorStyles.Left |
+                         AnchorStyles.Right
             };
 
             showPasswordCheckBox = new CheckBox
             {
                 Text = "Show password",
-                Location = new Point(43, 380),
+                Location = new Point(43, 383),
                 AutoSize = true,
                 Font = new Font("Segoe UI", 9F),
                 ForeColor = Color.Gray,
@@ -134,8 +155,8 @@ namespace HospitalManagementSystem.Forms
             messageLabel = new Label
             {
                 Text = "",
-                Location = new Point(43, 405),
-                Size = new Size(330, 25),
+                Location = new Point(43, 411),
+                Size = new Size(330, 32),
                 ForeColor = Color.Firebrick,
                 Font = new Font("Segoe UI", 9F),
                 TextAlign = ContentAlignment.MiddleLeft
@@ -144,8 +165,8 @@ namespace HospitalManagementSystem.Forms
             loginButton = new Button
             {
                 Text = "SIGN IN",
-                Location = new Point(43, 435),
-                Size = new Size(330, 42),
+                Location = new Point(43, 453),
+                Size = new Size(330, 44),
                 BackColor = accentColor,
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
@@ -186,7 +207,6 @@ namespace HospitalManagementSystem.Forms
             };
 
             Controls.Add(footerLabel);
-
             PositionFooter(footerLabel);
 
             Resize += (sender, e) =>
@@ -213,8 +233,9 @@ namespace HospitalManagementSystem.Forms
         private void PositionFooter(Label footerLabel)
         {
             footerLabel.Location = new Point(
-                (ClientSize.Width - footerLabel.Width) / 2,
-                ClientSize.Height - 40
+                Math.Max(0, (ClientSize.Width -
+                    footerLabel.Width) / 2),
+                Math.Max(0, ClientSize.Height - 35)
             );
         }
 
@@ -295,13 +316,11 @@ namespace HospitalManagementSystem.Forms
         private void OpenMainApplication(string username)
         {
             loginButton.Enabled = false;
-
             Hide();
 
             try
             {
                 using MainForm mainForm = new MainForm(username);
-
                 mainForm.ShowDialog();
             }
             catch (Exception ex)

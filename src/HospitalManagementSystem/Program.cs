@@ -13,14 +13,10 @@ namespace HospitalManagementSystem
         [STAThread]
         private static void Main()
         {
-            // Initialize Windows Forms application configuration.
+            // Initialize WinForms, including the configured DPI mode.
             ApplicationConfiguration.Initialize();
 
-            // Configure application-wide visual settings.
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-
-            // Set application exception handling.
+            // Configure application exception handling.
             Application.SetUnhandledExceptionMode(
                 UnhandledExceptionMode.CatchException
             );
@@ -54,7 +50,7 @@ namespace HospitalManagementSystem
         /// Handles exceptions raised by Windows Forms controls.
         /// </summary>
         private static void Application_ThreadException(
-            object sender,
+            object? sender,
             ThreadExceptionEventArgs e)
         {
             MessageBox.Show(
@@ -70,7 +66,7 @@ namespace HospitalManagementSystem
         /// Handles unhandled exceptions from application threads.
         /// </summary>
         private static void CurrentDomain_UnhandledException(
-            object sender,
+            object? sender,
             UnhandledExceptionEventArgs e)
         {
             string errorMessage = e.ExceptionObject is Exception exception
