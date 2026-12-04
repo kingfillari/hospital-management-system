@@ -17,12 +17,17 @@ namespace HospitalManagementSystem.Data.Repositories
             ArgumentNullException.ThrowIfNull(bill);
 
             if (!bill.IsValid())
+            {
                 throw new ArgumentException(
-                    "Bill information is invalid.");
+                    "Bill information is invalid.",
+                    nameof(bill));
+            }
 
             if (InvoiceNumberExists(bill.InvoiceNumber))
+            {
                 throw new InvalidOperationException(
                     "Invoice number already exists.");
+            }
 
             return Insert(bill);
         }
@@ -32,10 +37,12 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(invoiceNumber))
                 return null;
 
+            string normalizedNumber = invoiceNumber.Trim();
+
             return FindFirst(bill =>
                 string.Equals(
                     bill.InvoiceNumber,
-                    invoiceNumber.Trim(),
+                    normalizedNumber,
                     StringComparison.OrdinalIgnoreCase));
         }
 
@@ -46,29 +53,43 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public List<Bill> GetBillsByPatient(int patientId)
         {
+            if (patientId <= 0)
+                return new List<Bill>();
+
             return Find(bill => bill.PatientId == patientId);
         }
 
         public List<Bill> GetBillsByAdmission(int admissionId)
         {
+            if (admissionId <= 0)
+                return new List<Bill>();
+
             return Find(bill => bill.AdmissionId == admissionId);
         }
 
         public List<Bill> GetPaidBills()
         {
-            return Find(bill => bill.IsPaid());
+            return Find(bill => bill.IsPaid())
+                .OrderByDescending(bill => bill.DueDate)
+                .ToList();
         }
 
         public List<Bill> GetUnpaidBills()
         {
             return Find(bill =>
-                !bill.IsPaid() && bill.Balance > 0);
+                !bill.IsPaid() &&
+                bill.Balance > 0)
+                .OrderBy(bill => bill.DueDate)
+                .ToList();
         }
 
         public List<Bill> GetOverdueBills()
         {
             return Find(bill =>
-                bill.IsOverdue() && bill.Balance > 0);
+                bill.IsOverdue() &&
+                bill.Balance > 0)
+                .OrderBy(bill => bill.DueDate)
+                .ToList();
         }
 
         public List<Bill> SearchBills(string term)
@@ -76,13 +97,13 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(term))
                 return GetAll();
 
-            string search = term.Trim().ToLowerInvariant();
+            string search = term.Trim();
 
             return Find(bill =>
-                (bill.InvoiceNumber ?? "").ToLowerInvariant().Contains(search) ||
-                (bill.PatientName ?? "").ToLowerInvariant().Contains(search) ||
-                (bill.Description ?? "").ToLowerInvariant().Contains(search) ||
-                (bill.Status ?? "").ToLowerInvariant().Contains(search));
+                ContainsText(bill.InvoiceNumber, search) ||
+                ContainsText(bill.PatientName, search) ||
+                ContainsText(bill.Description, search) ||
+                ContainsText(bill.Status, search));
         }
 
         public bool UpdateBill(Bill bill)
@@ -92,20 +113,34 @@ namespace HospitalManagementSystem.Data.Repositories
             if (bill.Id <= 0 || !bill.IsValid())
                 return false;
 
-            var existing = GetByInvoiceNumber(bill.InvoiceNumber);
+            Bill? existingBill = GetById(bill.Id);
 
-            if (existing != null && existing.Id != bill.Id)
+            if (existingBill == null)
+                return false;
+
+            Bill? duplicate =
+                GetByInvoiceNumber(bill.InvoiceNumber);
+
+            if (duplicate != null && duplicate.Id != bill.Id)
+            {
                 throw new InvalidOperationException(
                     "Invoice number is already in use.");
+            }
 
             return Update(bill.Id, bill);
         }
 
         public bool ApplyPayment(int billId, decimal amount)
         {
-            var bill = GetById(billId);
+            if (billId <= 0 || amount <= 0)
+                return false;
 
-            if (bill == null || amount <= 0)
+            Bill? bill = GetById(billId);
+
+            if (bill == null || bill.IsPaid() || bill.Balance <= 0)
+                return false;
+
+            if (amount > bill.Balance)
                 return false;
 
             bill.ApplyPayment(amount);
@@ -115,7 +150,10 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public bool UpdateBillDueDate(int billId, DateTime dueDate)
         {
-            var bill = GetById(billId);
+            if (billId <= 0)
+                return false;
+
+            Bill? bill = GetById(billId);
 
             if (bill == null)
                 return false;
@@ -157,7 +195,31 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public bool DeleteBill(int billId)
         {
+            if (billId <= 0)
+                return false;
+
+            Bill? bill = GetById(billId);
+
+            if (bill == null)
+                return false;
+
+            if (bill.AmountPaid > 0)
+            {
+                throw new InvalidOperationException(
+                    "Cannot delete a bill that has recorded payments.");
+            }
+
             return Delete(billId);
+        }
+
+        private static bool ContainsText(
+            string? source,
+            string searchTerm)
+        {
+            return !string.IsNullOrEmpty(source) &&
+                   source.Contains(
+                       searchTerm,
+                       StringComparison.OrdinalIgnoreCase);
         }
     }
 }
