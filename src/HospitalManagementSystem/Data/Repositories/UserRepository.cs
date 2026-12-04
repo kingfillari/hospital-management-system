@@ -17,10 +17,22 @@ namespace HospitalManagementSystem.Data.Repositories
             ArgumentNullException.ThrowIfNull(user);
 
             if (!user.IsValid())
-                throw new ArgumentException("User information is invalid.");
+                throw new ArgumentException(
+                    "User information is invalid.",
+                    nameof(user));
 
-            if (UsernameExists(user.Username))
-                throw new InvalidOperationException("Username already exists.");
+            string username = user.Username.Trim();
+
+            if (UsernameExists(username))
+                throw new InvalidOperationException(
+                    "Username already exists.");
+
+            if (!string.IsNullOrWhiteSpace(user.Email) &&
+                EmailExists(user.Email))
+            {
+                throw new InvalidOperationException(
+                    "Email address already exists.");
+            }
 
             return Insert(user);
         }
@@ -30,10 +42,12 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(username))
                 return null;
 
+            string normalizedUsername = username.Trim();
+
             return FindFirst(user =>
                 string.Equals(
-                    user.Username,
-                    username.Trim(),
+                    user.Username?.Trim(),
+                    normalizedUsername,
                     StringComparison.OrdinalIgnoreCase));
         }
 
@@ -42,10 +56,12 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(email))
                 return null;
 
+            string normalizedEmail = email.Trim();
+
             return FindFirst(user =>
                 string.Equals(
-                    user.Email,
-                    email.Trim(),
+                    user.Email?.Trim(),
+                    normalizedEmail,
                     StringComparison.OrdinalIgnoreCase));
         }
 
@@ -74,10 +90,12 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(role))
                 return new List<User>();
 
+            string normalizedRole = role.Trim();
+
             return Find(user =>
                 string.Equals(
-                    user.Role,
-                    role,
+                    user.Role?.Trim(),
+                    normalizedRole,
                     StringComparison.OrdinalIgnoreCase));
         }
 
@@ -86,39 +104,63 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(searchTerm))
                 return GetAll();
 
-            string term = searchTerm.Trim().ToLowerInvariant();
+            string term = searchTerm.Trim();
 
             return Find(user =>
-                (user.Username ?? "").ToLowerInvariant().Contains(term) ||
-                (user.FullName ?? "").ToLowerInvariant().Contains(term) ||
-                (user.Email ?? "").ToLowerInvariant().Contains(term) ||
-                (user.Role ?? "").ToLowerInvariant().Contains(term));
+                ContainsText(user.Username, term) ||
+                ContainsText(user.FullName, term) ||
+                ContainsText(user.Email, term) ||
+                ContainsText(user.Role, term));
         }
 
         public bool UpdateUser(User user)
         {
             ArgumentNullException.ThrowIfNull(user);
 
-            if (user.Id <= 0)
+            if (user.Id <= 0 || !user.IsValid())
                 return false;
 
-            if (!user.IsValid())
+            User? existingUser = GetById(user.Id);
+
+            if (existingUser == null)
                 return false;
 
-            var existing = GetUserByUsername(user.Username);
+            User? usernameOwner = GetUserByUsername(user.Username);
 
-            if (existing != null && existing.Id != user.Id)
-                throw new InvalidOperationException("Username is already used.");
+            if (usernameOwner != null &&
+                usernameOwner.Id != user.Id)
+            {
+                throw new InvalidOperationException(
+                    "Username is already used.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(user.Email))
+            {
+                User? emailOwner = GetUserByEmail(user.Email);
+
+                if (emailOwner != null &&
+                    emailOwner.Id != user.Id)
+                {
+                    throw new InvalidOperationException(
+                        "Email address is already used.");
+                }
+            }
 
             return Update(user.Id, user);
         }
 
         public bool ChangeUserStatus(int userId, bool active)
         {
-            var user = GetById(userId);
+            if (userId <= 0)
+                return false;
+
+            User? user = GetById(userId);
 
             if (user == null)
                 return false;
+
+            if (user.IsActive == active)
+                return true;
 
             if (active)
                 user.Activate();
@@ -130,6 +172,9 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public bool DeleteUser(int userId)
         {
+            if (userId <= 0)
+                return false;
+
             return Delete(userId);
         }
 
@@ -145,7 +190,10 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public bool RecordUserLogin(int userId)
         {
-            var user = GetById(userId);
+            if (userId <= 0)
+                return false;
+
+            User? user = GetById(userId);
 
             if (user == null || !user.CanLogin())
                 return false;
@@ -164,6 +212,16 @@ namespace HospitalManagementSystem.Data.Repositories
                 .OrderByDescending(user => user.CreatedAt)
                 .Take(count)
                 .ToList();
+        }
+
+        private static bool ContainsText(
+            string? source,
+            string searchTerm)
+        {
+            return !string.IsNullOrWhiteSpace(source) &&
+                   source.Contains(
+                       searchTerm,
+                       StringComparison.OrdinalIgnoreCase);
         }
     }
 }
