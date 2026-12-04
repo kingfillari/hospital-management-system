@@ -1,3 +1,4 @@
+
 using HospitalManagementSystem.Models;
 using Xunit;
 
@@ -22,7 +23,6 @@ public sealed class BillingTests
             Tax = 0m,
             TotalAmount = 900m,
             AmountPaid = 0m,
-            Balance = 900m,
             Status = "Unpaid",
             InvoiceDate = DateTime.Today,
             DueDate = DateTime.Today.AddDays(30),
@@ -73,7 +73,6 @@ public sealed class BillingTests
     {
         Bill bill = CreateValidBill();
         bill.AmountPaid = 300m;
-        bill.Balance = bill.TotalAmount - bill.AmountPaid;
 
         Assert.Equal(600m, bill.Balance);
     }
@@ -85,6 +84,7 @@ public sealed class BillingTests
 
         Assert.Equal(0m, bill.AmountPaid);
         Assert.Equal("Unpaid", bill.Status);
+        Assert.Equal(900m, bill.Balance);
     }
 
     [Fact]
@@ -92,11 +92,10 @@ public sealed class BillingTests
     {
         Bill bill = CreateValidBill();
         bill.AmountPaid = bill.TotalAmount;
-        bill.Balance = 0m;
         bill.Status = "Paid";
 
         Assert.Equal(0m, bill.Balance);
-        Assert.True(bill.IsPaid);
+        Assert.True(bill.IsPaid());
     }
 
     [Fact]
@@ -169,7 +168,7 @@ public sealed class BillingTests
     {
         Payment payment = CreateValidPayment();
 
-        Assert.True(payment.IsCompleted);
+        Assert.True(payment.IsCompleted());
     }
 
     [Fact]
@@ -177,7 +176,7 @@ public sealed class BillingTests
     {
         Payment payment = CreateValidPayment();
 
-        Assert.False(payment.IsPending);
+        Assert.False(payment.IsPending());
     }
 
     [Fact]
@@ -185,9 +184,9 @@ public sealed class BillingTests
     {
         Payment payment = CreateValidPayment();
 
-        payment.MarkRefunded();
+        payment.MarkRefunded("Refund requested during automated testing");
 
-        Assert.True(payment.IsRefunded);
+        Assert.True(payment.IsRefunded());
     }
 
     [Fact]
@@ -237,6 +236,6 @@ public sealed class BillingTests
         bill.DueDate = DateTime.Today.AddDays(-1);
         bill.Status = "Overdue";
 
-        Assert.True(bill.IsOverdue);
+        Assert.True(bill.IsOverdue());
     }
 }
