@@ -12,12 +12,17 @@ namespace HospitalManagementSystem.Services
         private readonly BillRepository billRepository;
         private readonly PaymentRepository paymentRepository;
         private readonly PatientRepository patientRepository;
+        private readonly PaymentService paymentService;
 
         public BillingService()
         {
             billRepository = new BillRepository();
             paymentRepository = new PaymentRepository();
             patientRepository = new PatientRepository();
+
+            paymentService = new PaymentService(
+                paymentRepository,
+                billRepository);
         }
 
         public int CreateBill(Bill bill)
@@ -105,43 +110,10 @@ namespace HospitalManagementSystem.Services
                 throw new ArgumentException(
                     "Payment information is invalid.");
 
-            Bill? bill = billRepository.GetById(payment.BillId);
-
-            if (bill == null)
-                throw new InvalidOperationException(
-                    "Invoice does not exist.");
-
-            if (payment.Amount <= 0 || payment.Amount > bill.Balance)
-                throw new InvalidOperationException(
-                    "Payment amount must be positive and cannot exceed the balance.");
-
-            payment.InvoiceNumber = bill.InvoiceNumber;
-            payment.PatientId = bill.PatientId;
-            payment.PatientName = bill.PatientName;
             payment.Status = "Completed";
             payment.PaymentDate = DateTime.UtcNow;
 
-            int paymentId = paymentRepository.RecordPayment(payment);
-
-            try
-            {
-                if (!billRepository.ApplyPayment(
-                    bill.Id,
-                    payment.Amount))
-                {
-                    paymentRepository.DeletePayment(paymentId);
-
-                    throw new InvalidOperationException(
-                        "Could not update invoice balance.");
-                }
-
-                return paymentId;
-            }
-            catch
-            {
-                paymentRepository.DeletePayment(paymentId);
-                throw;
-            }
+            return paymentService.RecordPayment(payment);
         }
 
         public List<Payment> GetPaymentsByBill(int billId)
