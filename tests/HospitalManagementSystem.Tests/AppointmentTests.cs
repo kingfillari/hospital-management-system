@@ -71,7 +71,9 @@ public sealed class AppointmentTests
     {
         Appointment appointment = CreateValidAppointment();
 
-        Assert.Equal(new TimeSpan(9, 30, 0), appointment.AppointmentTime);
+        Assert.Equal(
+            new TimeSpan(9, 30, 0),
+            appointment.AppointmentTime);
     }
 
     [Fact]
@@ -187,6 +189,9 @@ public sealed class AppointmentTests
     {
         AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
+
+        // Completion should be tested with an appointment whose date has passed.
+        appointment.AppointmentDate = DateTime.Today.AddDays(-1);
 
         Assert.True(validator.CanBeCompleted(appointment));
     }
