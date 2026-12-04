@@ -7,6 +7,8 @@ namespace HospitalManagementSystem.Models
 {
     public class Doctor
     {
+        private const decimal MaximumConsultationFee = 1000000000m;
+
         public int Id { get; set; }
 
         [Required]
@@ -109,9 +111,9 @@ namespace HospitalManagementSystem.Models
 
             bool genderValid =
                 string.IsNullOrWhiteSpace(Gender) ||
-                Gender.Equals("Male", StringComparison.OrdinalIgnoreCase) ||
-                Gender.Equals("Female", StringComparison.OrdinalIgnoreCase) ||
-                Gender.Equals("Other", StringComparison.OrdinalIgnoreCase);
+                Gender == "Male" ||
+                Gender == "Female" ||
+                Gender == "Other";
 
             bool joiningDateValid =
                 JoiningDate != default &&
@@ -121,13 +123,20 @@ namespace HospitalManagementSystem.Models
 
             bool departmentValid = DepartmentId > 0;
 
+            bool timestampsValid =
+                CreatedAt != default &&
+                (UpdatedAt == null ||
+                 UpdatedAt.Value >= CreatedAt);
+
             return annotationsValid &&
                    genderValid &&
                    joiningDateValid &&
                    availabilityValid &&
                    departmentValid &&
                    ConsultationFee >= 0 &&
-                   Id >= 0;
+                   ConsultationFee <= MaximumConsultationFee &&
+                   Id >= 0 &&
+                   timestampsValid;
         }
 
         public void UpdateDepartment(int departmentId, string name)
@@ -136,16 +145,18 @@ namespace HospitalManagementSystem.Models
                 throw new ArgumentException(
                     "Invalid department ID.", nameof(departmentId));
 
-            if (string.IsNullOrWhiteSpace(name))
+            string normalizedName = name?.Trim() ?? string.Empty;
+
+            if (normalizedName.Length == 0)
                 throw new ArgumentException(
                     "Department name is required.", nameof(name));
 
-            if (name.Trim().Length > 120)
+            if (normalizedName.Length > 120)
                 throw new ArgumentException(
                     "Department name cannot exceed 120 characters.");
 
             DepartmentId = departmentId;
-            DepartmentName = name.Trim();
+            DepartmentName = normalizedName;
             UpdatedAt = DateTime.Now;
         }
 
@@ -155,80 +166,111 @@ namespace HospitalManagementSystem.Models
             string specialization,
             string qualification)
         {
-            if (string.IsNullOrWhiteSpace(firstName))
-                throw new ArgumentException("First name is required.");
+            string normalizedFirstName = firstName?.Trim() ?? string.Empty;
+            string normalizedLastName = lastName?.Trim() ?? string.Empty;
+            string normalizedSpecialization =
+                specialization?.Trim() ?? string.Empty;
+            string normalizedQualification =
+                qualification?.Trim() ?? string.Empty;
 
-            if (string.IsNullOrWhiteSpace(lastName))
-                throw new ArgumentException("Last name is required.");
+            ValidateString(
+                normalizedFirstName,
+                nameof(FirstName),
+                2,
+                100);
 
-            if (string.IsNullOrWhiteSpace(specialization))
-                throw new ArgumentException("Specialization is required.");
+            ValidateString(
+                normalizedLastName,
+                nameof(LastName),
+                2,
+                100);
 
-            FirstName = firstName.Trim();
-            LastName = lastName.Trim();
-            Specialization = specialization.Trim();
-            Qualification = qualification?.Trim() ?? string.Empty;
+            ValidateString(
+                normalizedSpecialization,
+                nameof(Specialization),
+                2,
+                100);
 
-            if (!ValidateProperty(nameof(FirstName)) ||
-                !ValidateProperty(nameof(LastName)) ||
-                !ValidateProperty(nameof(Specialization)) ||
-                !ValidateProperty(nameof(Qualification)))
-            {
-                throw new ArgumentException(
-                    "Doctor information contains invalid values.");
-            }
+            ValidateString(
+                normalizedQualification,
+                nameof(Qualification),
+                0,
+                150);
+
+            FirstName = normalizedFirstName;
+            LastName = normalizedLastName;
+            Specialization = normalizedSpecialization;
+            Qualification = normalizedQualification;
 
             UpdatedAt = DateTime.Now;
         }
 
         public void UpdateContactInformation(string phone, string email)
         {
-            Phone = phone?.Trim() ?? string.Empty;
-            Email = email?.Trim() ?? string.Empty;
+            string normalizedPhone = phone?.Trim() ?? string.Empty;
+            string normalizedEmail = email?.Trim() ?? string.Empty;
 
-            if (!ValidateProperty(nameof(Phone)) ||
-                !ValidateProperty(nameof(Email)))
-            {
-                throw new ArgumentException(
-                    "Invalid phone number or email address.");
-            }
+            ValidatePropertyValue(
+                nameof(Phone),
+                normalizedPhone);
+
+            ValidatePropertyValue(
+                nameof(Email),
+                normalizedEmail);
+
+            Phone = normalizedPhone;
+            Email = normalizedEmail;
 
             UpdatedAt = DateTime.Now;
         }
 
         public void UpdateLicense(string licenseNumber)
         {
-            if (licenseNumber?.Trim().Length > 100)
-                throw new ArgumentException(
-                    "License number cannot exceed 100 characters.");
+            string normalizedLicense =
+                licenseNumber?.Trim() ?? string.Empty;
 
-            LicenseNumber = licenseNumber?.Trim() ?? string.Empty;
+            if (normalizedLicense.Length > 100)
+                throw new ArgumentException(
+                    "License number cannot exceed 100 characters.",
+                    nameof(licenseNumber));
+
+            LicenseNumber = normalizedLicense;
             UpdatedAt = DateTime.Now;
         }
 
-        public void UpdateWorkingSchedule(string workingDays, string workingHours)
+        public void UpdateWorkingSchedule(
+            string workingDays,
+            string workingHours)
         {
-            if (workingDays?.Trim().Length > 200)
+            string normalizedDays =
+                NormalizeOptional(workingDays) ?? string.Empty;
+
+            string normalizedHours =
+                NormalizeOptional(workingHours) ?? string.Empty;
+
+            if (normalizedDays.Length > 200)
                 throw new ArgumentException(
                     "Working days cannot exceed 200 characters.");
 
-            if (workingHours?.Trim().Length > 100)
+            if (normalizedHours.Length > 100)
                 throw new ArgumentException(
                     "Working hours cannot exceed 100 characters.");
 
-            WorkingDays = NormalizeOptional(workingDays);
-            WorkingHours = NormalizeOptional(workingHours);
+            WorkingDays = NormalizeOptional(normalizedDays);
+            WorkingHours = NormalizeOptional(normalizedHours);
 
             UpdatedAt = DateTime.Now;
         }
 
         public void UpdateBiography(string? biography)
         {
-            if (biography?.Trim().Length > 3000)
+            string? normalizedBiography = NormalizeOptional(biography);
+
+            if (normalizedBiography?.Length > 3000)
                 throw new ArgumentException(
                     "Biography cannot exceed 3000 characters.");
 
-            Biography = NormalizeOptional(biography);
+            Biography = normalizedBiography;
             UpdatedAt = DateTime.Now;
         }
 
@@ -244,11 +286,44 @@ namespace HospitalManagementSystem.Models
 
         public void UpdateConsultationFee(decimal fee)
         {
-            if (fee < 0)
-                throw new ArgumentException(
-                    "Consultation fee cannot be negative.", nameof(fee));
+            if (fee < 0 || fee > MaximumConsultationFee)
+                throw new ArgumentOutOfRangeException(
+                    nameof(fee),
+                    $"Consultation fee must be between 0 and {MaximumConsultationFee}.");
 
             ConsultationFee = fee;
+            UpdatedAt = DateTime.Now;
+        }
+
+        public void UpdateJoiningDate(DateTime joiningDate)
+        {
+            if (joiningDate == default ||
+                joiningDate.Date > DateTime.Today)
+            {
+                throw new ArgumentException(
+                    "Joining date cannot be empty or in the future.",
+                    nameof(joiningDate));
+            }
+
+            JoiningDate = joiningDate.Date;
+            UpdatedAt = DateTime.Now;
+        }
+
+        public void UpdateGender(string? gender)
+        {
+            string normalizedGender = NormalizeGender(gender);
+
+            if (!string.IsNullOrWhiteSpace(normalizedGender) &&
+                normalizedGender != "Male" &&
+                normalizedGender != "Female" &&
+                normalizedGender != "Other")
+            {
+                throw new ArgumentException(
+                    "Gender must be Male, Female, Other, or empty.",
+                    nameof(gender));
+            }
+
+            Gender = normalizedGender;
             UpdatedAt = DateTime.Now;
         }
 
@@ -285,7 +360,25 @@ namespace HospitalManagementSystem.Models
             WorkingHours = NormalizeOptional(WorkingHours);
         }
 
-        private bool ValidateProperty(string propertyName)
+        private static void ValidateString(
+            string value,
+            string propertyName,
+            int minimumLength,
+            int maximumLength)
+        {
+            if (value.Length < minimumLength ||
+                value.Length > maximumLength)
+            {
+                throw new ArgumentException(
+                    $"{propertyName} must contain between " +
+                    $"{minimumLength} and {maximumLength} characters.",
+                    propertyName);
+            }
+        }
+
+        private void ValidatePropertyValue(
+            string propertyName,
+            object value)
         {
             var context = new ValidationContext(this)
             {
@@ -294,27 +387,36 @@ namespace HospitalManagementSystem.Models
 
             var results = new List<ValidationResult>();
 
-            object? value = GetType()
-                .GetProperty(propertyName)?
-                .GetValue(this);
+            if (!Validator.TryValidateProperty(
+                    value,
+                    context,
+                    results))
+            {
+                string error = results.Count > 0
+                    ? results[0].ErrorMessage ?? "Invalid value."
+                    : "Invalid value.";
 
-            return Validator.TryValidateProperty(
-                value,
-                context,
-                results);
+                throw new ArgumentException(error, propertyName);
+            }
         }
 
         private static string NormalizeGender(string? gender)
         {
             string value = gender?.Trim() ?? string.Empty;
 
-            if (value.Equals("male", StringComparison.OrdinalIgnoreCase))
+            if (value.Equals(
+                "male",
+                StringComparison.OrdinalIgnoreCase))
                 return "Male";
 
-            if (value.Equals("female", StringComparison.OrdinalIgnoreCase))
+            if (value.Equals(
+                "female",
+                StringComparison.OrdinalIgnoreCase))
                 return "Female";
 
-            if (value.Equals("other", StringComparison.OrdinalIgnoreCase))
+            if (value.Equals(
+                "other",
+                StringComparison.OrdinalIgnoreCase))
                 return "Other";
 
             return value;
