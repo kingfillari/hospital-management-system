@@ -1,6 +1,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -46,7 +47,9 @@ public static class DatabaseConnection
             connection.Open();
 
             using var command = connection.CreateCommand();
+
             command.CommandText = "PRAGMA foreign_keys = ON;";
+
             command.ExecuteNonQuery();
 
             return connection;
@@ -72,6 +75,53 @@ public static class DatabaseConnection
             throw new InvalidOperationException(
                 "SQLite connection test failed.");
         }
+    }
+
+    // Executes multiple database operations in one transaction.
+    // All changes are committed together or rolled back together.
+    public static TResult ExecuteInTransaction<TResult>(
+        Func<SqliteConnection, SqliteTransaction, TResult> operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+
+        using var connection = GetConnection();
+        using var transaction = connection.BeginTransaction();
+
+        try
+        {
+            TResult result = operation(connection, transaction);
+
+            transaction.Commit();
+
+            return result;
+        }
+        catch
+        {
+            try
+            {
+                transaction.Rollback();
+            }
+            catch
+            {
+                // Preserve the original exception.
+            }
+
+            throw;
+        }
+    }
+
+    // Convenience overload for operations that do not return a value.
+    public static void ExecuteInTransaction(
+        Action<SqliteConnection, SqliteTransaction> operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+
+        ExecuteInTransaction((connection, transaction) =>
+        {
+            operation(connection, transaction);
+
+            return true;
+        });
     }
 }
 
@@ -162,6 +212,7 @@ public abstract class JsonRepository<T> where T : class
 
     private string QuotedTableName => $"\"{tableName}\"";
 
+    // Standard insert using its own connection and transaction.
     public virtual int Insert(T entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -171,64 +222,7 @@ public abstract class JsonRepository<T> where T : class
 
         try
         {
-            string initialJson =
-                JsonSerializer.Serialize(entity, jsonOptions);
-
-            using var insertCommand = connection.CreateCommand();
-
-            insertCommand.Transaction = transaction;
-
-            insertCommand.CommandText =
-                $"INSERT INTO {QuotedTableName} (Data) " +
-                "VALUES (@data); " +
-                "SELECT last_insert_rowid();";
-
-            insertCommand.Parameters.AddWithValue(
-                "@data",
-                initialJson);
-
-            object? result = insertCommand.ExecuteScalar();
-
-            if (result == null || result == DBNull.Value)
-            {
-                throw new InvalidOperationException(
-                    "Failed to generate a database record ID.");
-            }
-
-            int id = Convert.ToInt32(result);
-
-            if (id <= 0)
-            {
-                throw new InvalidOperationException(
-                    "SQLite generated an invalid record ID.");
-            }
-
-            SetEntityId(entity, id);
-
-            string updatedJson =
-                JsonSerializer.Serialize(entity, jsonOptions);
-
-            using var updateCommand = connection.CreateCommand();
-
-            updateCommand.Transaction = transaction;
-
-            updateCommand.CommandText =
-                $"UPDATE {QuotedTableName} " +
-                "SET Data = @data WHERE Id = @id;";
-
-            updateCommand.Parameters.AddWithValue(
-                "@data",
-                updatedJson);
-
-            updateCommand.Parameters.AddWithValue("@id", id);
-
-            int affectedRows = updateCommand.ExecuteNonQuery();
-
-            if (affectedRows != 1)
-            {
-                throw new InvalidOperationException(
-                    "Failed to save the complete entity.");
-            }
+            int id = Insert(connection, transaction, entity);
 
             transaction.Commit();
 
@@ -236,11 +230,96 @@ public abstract class JsonRepository<T> where T : class
         }
         catch
         {
-            transaction.Rollback();
+            try
+            {
+                transaction.Rollback();
+            }
+            catch
+            {
+                // Preserve the original exception.
+            }
+
             throw;
         }
     }
 
+    // Transaction-aware insert.
+    public int Insert(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        T entity)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        ArgumentNullException.ThrowIfNull(entity);
+
+        ValidateTransaction(connection, transaction);
+
+        string initialJson = JsonSerializer.Serialize(
+            entity,
+            jsonOptions);
+
+        using var insertCommand = connection.CreateCommand();
+
+        insertCommand.Transaction = transaction;
+
+        insertCommand.CommandText =
+            $"INSERT INTO {QuotedTableName} (Data) " +
+            "VALUES (@data); " +
+            "SELECT last_insert_rowid();";
+
+        insertCommand.Parameters.AddWithValue(
+            "@data",
+            initialJson);
+
+        object? result = insertCommand.ExecuteScalar();
+
+        if (result == null || result == DBNull.Value)
+        {
+            throw new InvalidOperationException(
+                "Failed to generate a database record ID.");
+        }
+
+        int id = Convert.ToInt32(result);
+
+        if (id <= 0)
+        {
+            throw new InvalidOperationException(
+                "SQLite generated an invalid record ID.");
+        }
+
+        SetEntityId(entity, id);
+
+        string updatedJson = JsonSerializer.Serialize(
+            entity,
+            jsonOptions);
+
+        using var updateCommand = connection.CreateCommand();
+
+        updateCommand.Transaction = transaction;
+
+        updateCommand.CommandText =
+            $"UPDATE {QuotedTableName} " +
+            "SET Data = @data WHERE Id = @id;";
+
+        updateCommand.Parameters.AddWithValue(
+            "@data",
+            updatedJson);
+
+        updateCommand.Parameters.AddWithValue("@id", id);
+
+        int affectedRows = updateCommand.ExecuteNonQuery();
+
+        if (affectedRows != 1)
+        {
+            throw new InvalidOperationException(
+                "Failed to save the complete entity.");
+        }
+
+        return id;
+    }
+
+    // Standard update using its own connection.
     public virtual bool Update(int id, T entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -252,13 +331,14 @@ public abstract class JsonRepository<T> where T : class
                 nameof(id));
         }
 
-        SetEntityId(entity, id);
-
-        string json =
-            JsonSerializer.Serialize(entity, jsonOptions);
-
         using var connection = DatabaseConnection.GetConnection();
         using var command = connection.CreateCommand();
+
+        SetEntityId(entity, id);
+
+        string json = JsonSerializer.Serialize(
+            entity,
+            jsonOptions);
 
         command.CommandText =
             $"UPDATE {QuotedTableName} " +
@@ -267,9 +347,50 @@ public abstract class JsonRepository<T> where T : class
         command.Parameters.AddWithValue("@data", json);
         command.Parameters.AddWithValue("@id", id);
 
-        return command.ExecuteNonQuery() > 0;
+        return command.ExecuteNonQuery() == 1;
     }
 
+    // Transaction-aware update.
+    public bool Update(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        int id,
+        T entity)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        ArgumentNullException.ThrowIfNull(entity);
+
+        if (id <= 0)
+        {
+            throw new ArgumentException(
+                "Invalid record ID.",
+                nameof(id));
+        }
+
+        ValidateTransaction(connection, transaction);
+
+        SetEntityId(entity, id);
+
+        string json = JsonSerializer.Serialize(
+            entity,
+            jsonOptions);
+
+        using var command = connection.CreateCommand();
+
+        command.Transaction = transaction;
+
+        command.CommandText =
+            $"UPDATE {QuotedTableName} " +
+            "SET Data = @data WHERE Id = @id;";
+
+        command.Parameters.AddWithValue("@data", json);
+        command.Parameters.AddWithValue("@id", id);
+
+        return command.ExecuteNonQuery() == 1;
+    }
+
+    // Standard lookup using its own connection.
     public virtual T? GetById(int id)
     {
         if (id <= 0)
@@ -295,6 +416,62 @@ public abstract class JsonRepository<T> where T : class
         return JsonSerializer.Deserialize<T>(
             Convert.ToString(result)!,
             jsonOptions);
+    }
+
+    // Transaction-aware lookup.
+    public T? GetById(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        int id)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+
+        if (id <= 0)
+        {
+            return null;
+        }
+
+        ValidateTransaction(connection, transaction);
+
+        using var command = connection.CreateCommand();
+
+        command.Transaction = transaction;
+
+        command.CommandText =
+            $"SELECT Data FROM {QuotedTableName} WHERE Id = @id;";
+
+        command.Parameters.AddWithValue("@id", id);
+
+        object? result = command.ExecuteScalar();
+
+        if (result == null || result == DBNull.Value)
+        {
+            return null;
+        }
+
+        return JsonSerializer.Deserialize<T>(
+            Convert.ToString(result)!,
+            jsonOptions);
+    }
+
+    // Verifies that the supplied transaction belongs to the connection.
+    private static void ValidateTransaction(
+        SqliteConnection connection,
+        SqliteTransaction transaction)
+    {
+        if (connection.State != ConnectionState.Open)
+        {
+            throw new InvalidOperationException(
+                "The database connection must be open.");
+        }
+
+        if (!ReferenceEquals(transaction.Connection, connection))
+        {
+            throw new ArgumentException(
+                "The transaction must belong to the supplied connection.",
+                nameof(transaction));
+        }
     }
 
     public virtual List<T> GetAll()
