@@ -1,3 +1,4 @@
+
 using HospitalManagementSystem.Models;
 using HospitalManagementSystem.Validators;
 using Xunit;
@@ -88,7 +89,7 @@ public sealed class AppointmentTests
     {
         Appointment appointment = CreateValidAppointment();
 
-        Assert.True(appointment.IsUpcoming);
+        Assert.True(appointment.IsUpcoming());
     }
 
     [Fact]
@@ -102,7 +103,7 @@ public sealed class AppointmentTests
     [Fact]
     public void AppointmentValidator_ShouldAcceptValidAppointment()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
 
         Assert.True(validator.IsValid(appointment));
@@ -111,7 +112,7 @@ public sealed class AppointmentTests
     [Fact]
     public void AppointmentValidator_ShouldRejectMissingPatient()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
         appointment.PatientId = 0;
 
@@ -121,7 +122,7 @@ public sealed class AppointmentTests
     [Fact]
     public void AppointmentValidator_ShouldRejectMissingDoctor()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
         appointment.DoctorId = 0;
 
@@ -131,9 +132,9 @@ public sealed class AppointmentTests
     [Fact]
     public void AppointmentValidator_ShouldRejectMissingReason()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
-        appointment.Reason = "";
+        appointment.Reason = string.Empty;
 
         Assert.False(validator.IsValid(appointment));
     }
@@ -141,7 +142,7 @@ public sealed class AppointmentTests
     [Fact]
     public void AppointmentValidator_ShouldRejectInvalidStatus()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
         appointment.Status = "Unknown";
 
@@ -151,7 +152,7 @@ public sealed class AppointmentTests
     [Fact]
     public void AppointmentValidator_ShouldRejectPastAppointment()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
         appointment.AppointmentDate = DateTime.Today.AddDays(-2);
 
@@ -161,19 +162,21 @@ public sealed class AppointmentTests
     [Fact]
     public void AppointmentValidator_ShouldReturnErrorsForInvalidAppointment()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
         appointment.DepartmentId = 0;
 
-        var errors = validator.GetErrors(appointment);
+        bool isValid = validator.IsValid(appointment);
+        var errors = validator.GetErrors();
 
+        Assert.False(isValid);
         Assert.NotEmpty(errors);
     }
 
     [Fact]
     public void AppointmentCanBeCancelledWhenScheduled()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
 
         Assert.True(validator.CanBeCancelled(appointment));
@@ -182,7 +185,7 @@ public sealed class AppointmentTests
     [Fact]
     public void AppointmentCanBeCompletedWhenScheduled()
     {
-        AppointmentValidator validator = new AppointmentValidator();
+        AppointmentValidator validator = new();
         Appointment appointment = CreateValidAppointment();
 
         Assert.True(validator.CanBeCompleted(appointment));
@@ -195,7 +198,7 @@ public sealed class AppointmentTests
         appointment.AppointmentDate = DateTime.Today.AddDays(-1);
         appointment.Status = "Completed";
 
-        Assert.False(appointment.IsUpcoming);
+        Assert.False(appointment.IsUpcoming());
     }
 
     [Fact]
