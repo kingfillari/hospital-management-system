@@ -40,6 +40,13 @@ public class DoctorRepository : JsonRepository<Doctor>
                 "Doctor license number already exists.");
         }
 
+        if (!string.IsNullOrWhiteSpace(doctor.Email) &&
+            GetByEmail(doctor.Email) != null)
+        {
+            throw new InvalidOperationException(
+                "Doctor email address already exists.");
+        }
+
         return Insert(doctor);
     }
 
@@ -50,9 +57,7 @@ public class DoctorRepository : JsonRepository<Doctor>
     public Doctor? GetByDoctorNumber(string doctorNumber)
     {
         if (string.IsNullOrWhiteSpace(doctorNumber))
-        {
             return null;
-        }
 
         string normalizedNumber = doctorNumber.Trim();
 
@@ -71,9 +76,7 @@ public class DoctorRepository : JsonRepository<Doctor>
     public Doctor? GetByLicenseNumber(string licenseNumber)
     {
         if (string.IsNullOrWhiteSpace(licenseNumber))
-        {
             return null;
-        }
 
         string normalizedLicense = licenseNumber.Trim();
 
@@ -87,9 +90,7 @@ public class DoctorRepository : JsonRepository<Doctor>
     public Doctor? GetByEmail(string email)
     {
         if (string.IsNullOrWhiteSpace(email))
-        {
             return null;
-        }
 
         string normalizedEmail = email.Trim();
 
@@ -98,6 +99,16 @@ public class DoctorRepository : JsonRepository<Doctor>
                 doctor.Email?.Trim(),
                 normalizedEmail,
                 StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool EmailExists(string email)
+    {
+        return GetByEmail(email) != null;
+    }
+
+    public bool LicenseNumberExists(string licenseNumber)
+    {
+        return GetByLicenseNumber(licenseNumber) != null;
     }
 
     // ============================================================
@@ -120,27 +131,18 @@ public class DoctorRepository : JsonRepository<Doctor>
         bool available)
     {
         if (doctorId <= 0)
-        {
             return false;
-        }
 
         Doctor? doctor = GetById(doctorId);
 
         if (doctor == null)
-        {
             return false;
-        }
 
-        // Do not make an inactive doctor available.
         if (available && !doctor.IsActive)
-        {
             return false;
-        }
 
         if (doctor.IsAvailable == available)
-        {
             return true;
-        }
 
         doctor.SetAvailability(available);
 
@@ -150,22 +152,18 @@ public class DoctorRepository : JsonRepository<Doctor>
     public bool DeactivateDoctor(int doctorId)
     {
         if (doctorId <= 0)
-        {
             return false;
-        }
 
         Doctor? doctor = GetById(doctorId);
 
         if (doctor == null)
-        {
             return false;
-        }
 
         if (!doctor.IsActive)
-        {
             return true;
-        }
 
+        // An inactive doctor must not remain available.
+        doctor.SetAvailability(false);
         doctor.Deactivate();
 
         return Update(doctorId, doctor);
@@ -178,9 +176,7 @@ public class DoctorRepository : JsonRepository<Doctor>
     public List<Doctor> GetDoctorsByDepartment(int departmentId)
     {
         if (departmentId <= 0)
-        {
             return new List<Doctor>();
-        }
 
         return Find(doctor =>
             doctor.DepartmentId == departmentId);
@@ -201,16 +197,18 @@ public class DoctorRepository : JsonRepository<Doctor>
         Doctor? doctor = GetById(doctorId);
 
         if (doctor == null)
-        {
             return false;
-        }
 
-        string normalizedDepartmentName =
-            departmentName.Trim();
+        // Confirm that the destination department exists.
+        DepartmentRepository departmentRepository =
+            new DepartmentRepository();
+
+        if (departmentRepository.GetById(departmentId) == null)
+            return false;
 
         doctor.UpdateDepartment(
             departmentId,
-            normalizedDepartmentName);
+            departmentName.Trim());
 
         return Update(doctorId, doctor);
     }
@@ -223,12 +221,9 @@ public class DoctorRepository : JsonRepository<Doctor>
         string specialization)
     {
         if (string.IsNullOrWhiteSpace(specialization))
-        {
             return new List<Doctor>();
-        }
 
-        string normalizedSpecialization =
-            specialization.Trim();
+        string normalizedSpecialization = specialization.Trim();
 
         return Find(doctor =>
             string.Equals(
@@ -244,9 +239,7 @@ public class DoctorRepository : JsonRepository<Doctor>
     public List<Doctor> SearchDoctors(string searchTerm)
     {
         if (string.IsNullOrWhiteSpace(searchTerm))
-        {
             return GetAll();
-        }
 
         string term = searchTerm.Trim();
 
@@ -265,7 +258,7 @@ public class DoctorRepository : JsonRepository<Doctor>
         string? source,
         string searchTerm)
     {
-        return !string.IsNullOrEmpty(source) &&
+        return !string.IsNullOrWhiteSpace(source) &&
                source.IndexOf(
                    searchTerm,
                    StringComparison.OrdinalIgnoreCase) >= 0;
@@ -280,16 +273,12 @@ public class DoctorRepository : JsonRepository<Doctor>
         ArgumentNullException.ThrowIfNull(doctor);
 
         if (doctor.Id <= 0 || !doctor.IsValid())
-        {
             return false;
-        }
 
         Doctor? currentDoctor = GetById(doctor.Id);
 
         if (currentDoctor == null)
-        {
             return false;
-        }
 
         // Prevent duplicate doctor numbers.
         Doctor? existingDoctor =
@@ -316,6 +305,20 @@ public class DoctorRepository : JsonRepository<Doctor>
             }
         }
 
+        // Prevent duplicate email addresses.
+        if (!string.IsNullOrWhiteSpace(doctor.Email))
+        {
+            Doctor? existingEmail =
+                GetByEmail(doctor.Email);
+
+            if (existingEmail != null &&
+                existingEmail.Id != doctor.Id)
+            {
+                throw new InvalidOperationException(
+                    "Doctor email address is already assigned.");
+            }
+        }
+
         return Update(doctor.Id, doctor);
     }
 
@@ -326,9 +329,7 @@ public class DoctorRepository : JsonRepository<Doctor>
     public bool DeleteDoctor(int doctorId)
     {
         if (doctorId <= 0)
-        {
             return false;
-        }
 
         return Delete(doctorId);
     }
@@ -360,9 +361,7 @@ public class DoctorRepository : JsonRepository<Doctor>
         int count)
     {
         if (count <= 0)
-        {
             return new List<Doctor>();
-        }
 
         return GetAll()
             .OrderByDescending(doctor => doctor.ConsultationFee)
