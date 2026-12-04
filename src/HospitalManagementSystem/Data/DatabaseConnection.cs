@@ -5,29 +5,44 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
-namespace HospitalManagementSystem.Data
+namespace HospitalManagementSystem.Data;
+
+public static class DatabaseConnection
 {
-    public static class DatabaseConnection
+    private static readonly string DatabaseFolder =
+        Path.Combine(
+            Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData),
+            "HospitalManagementSystem");
+
+    public static string DatabasePath =>
+        Path.Combine(DatabaseFolder, "hospital.db");
+
+    public static string ConnectionString
     {
-        private static readonly string DatabaseFolder =
-            Path.Combine(
-                Environment.GetFolderPath(
-                    Environment.SpecialFolder.LocalApplicationData),
-                "HospitalManagementSystem");
-
-        public static string DatabasePath =>
-            Path.Combine(DatabaseFolder, "hospital.db");
-
-        public static string ConnectionString =>
-            $"Data Source={DatabasePath};Foreign Keys=True;";
-
-        public static SqliteConnection GetConnection()
+        get
         {
-            Directory.CreateDirectory(DatabaseFolder);
+            var builder = new SqliteConnectionStringBuilder
+            {
+                DataSource = DatabasePath,
+                ForeignKeys = true
+            };
 
-            var connection = new SqliteConnection(ConnectionString);
+            return builder.ToString();
+        }
+    }
+
+    public static SqliteConnection GetConnection()
+    {
+        Directory.CreateDirectory(DatabaseFolder);
+
+        var connection = new SqliteConnection(ConnectionString);
+
+        try
+        {
             connection.Open();
 
             using var command = connection.CreateCommand();
@@ -36,229 +51,355 @@ namespace HospitalManagementSystem.Data
 
             return connection;
         }
-
-        public static void TestConnection()
+        catch
         {
-            using var connection = GetConnection();
-            using var command = connection.CreateCommand();
-
-            command.CommandText = "SELECT SQLITE_VERSION();";
-
-            var version = command.ExecuteScalar()?.ToString();
-
-            if (string.IsNullOrWhiteSpace(version))
-            {
-                throw new InvalidOperationException(
-                    "SQLite connection test failed.");
-            }
+            connection.Dispose();
+            throw;
         }
     }
 
-    public abstract class JsonRepository<T> where T : class
+    public static void TestConnection()
     {
-        private readonly string tableName;
-        private readonly JsonSerializerOptions jsonOptions;
+        using var connection = GetConnection();
+        using var command = connection.CreateCommand();
 
-        protected JsonRepository(string tableName)
+        command.CommandText = "SELECT SQLITE_VERSION();";
+
+        string? version = command.ExecuteScalar()?.ToString();
+
+        if (string.IsNullOrWhiteSpace(version))
         {
-            if (string.IsNullOrWhiteSpace(tableName))
-                throw new ArgumentException("Table name is required.");
+            throw new InvalidOperationException(
+                "SQLite connection test failed.");
+        }
+    }
+}
 
-            this.tableName = tableName;
+public abstract class JsonRepository<T> where T : class
+{
+    private readonly string tableName;
 
-            jsonOptions = new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true,
-                WriteIndented = false
-            };
+    private readonly JsonSerializerOptions jsonOptions;
+
+    private static readonly Regex ValidTableName = new(
+        @"^[A-Za-z_][A-Za-z0-9_]*$",
+        RegexOptions.Compiled);
+
+    protected JsonRepository(string tableName)
+    {
+        if (string.IsNullOrWhiteSpace(tableName))
+        {
+            throw new ArgumentException(
+                "Table name is required.",
+                nameof(tableName));
         }
 
-        protected string TableName => tableName;
-
-        private static PropertyInfo? GetIdProperty()
+        if (!ValidTableName.IsMatch(tableName))
         {
-            return typeof(T).GetProperty(
-                "Id",
-                BindingFlags.Public | BindingFlags.Instance);
+            throw new ArgumentException(
+                "Table name contains invalid characters.",
+                nameof(tableName));
         }
 
-        private static int GetEntityId(T entity)
+        this.tableName = tableName;
+
+        jsonOptions = new JsonSerializerOptions
         {
-            var property = GetIdProperty();
+            PropertyNameCaseInsensitive = true,
+            WriteIndented = false
+        };
 
-            if (property == null)
-                throw new InvalidOperationException(
-                    $"{typeof(T).Name} must contain an Id property.");
+        ValidateIdProperty();
+    }
 
-            return Convert.ToInt32(property.GetValue(entity));
+    protected string TableName => tableName;
+
+    private static PropertyInfo? GetIdProperty()
+    {
+        return typeof(T).GetProperty(
+            "Id",
+            BindingFlags.Public | BindingFlags.Instance);
+    }
+
+    private static void ValidateIdProperty()
+    {
+        PropertyInfo? property = GetIdProperty();
+
+        if (property == null)
+        {
+            throw new InvalidOperationException(
+                $"{typeof(T).Name} must contain a public Id property.");
         }
 
-        private static void SetEntityId(T entity, int id)
+        Type propertyType =
+            Nullable.GetUnderlyingType(property.PropertyType)
+            ?? property.PropertyType;
+
+        if (propertyType != typeof(int) || !property.CanWrite)
         {
-            var property = GetIdProperty();
-
-            if (property == null || !property.CanWrite)
-                throw new InvalidOperationException(
-                    $"{typeof(T).Name}.Id must be writable.");
-
-            property.SetValue(entity, id);
+            throw new InvalidOperationException(
+                $"{typeof(T).Name}.Id must be a writable integer property.");
         }
+    }
 
-        public virtual int Insert(T entity)
+    private static int GetEntityId(T entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        PropertyInfo property = GetIdProperty()!;
+
+        return Convert.ToInt32(property.GetValue(entity));
+    }
+
+    private static void SetEntityId(T entity, int id)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        PropertyInfo property = GetIdProperty()!;
+
+        property.SetValue(entity, id);
+    }
+
+    private string QuotedTableName => $"\"{tableName}\"";
+
+    public virtual int Insert(T entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        using var connection = DatabaseConnection.GetConnection();
+        using var transaction = connection.BeginTransaction();
+
+        try
         {
-            ArgumentNullException.ThrowIfNull(entity);
+            string initialJson =
+                JsonSerializer.Serialize(entity, jsonOptions);
 
-            string json = JsonSerializer.Serialize(entity, jsonOptions);
+            using var insertCommand = connection.CreateCommand();
 
-            using var connection = DatabaseConnection.GetConnection();
-            using var command = connection.CreateCommand();
+            insertCommand.Transaction = transaction;
 
-            command.CommandText =
-                $"INSERT INTO [{tableName}] (Data) VALUES (@data); " +
+            insertCommand.CommandText =
+                $"INSERT INTO {QuotedTableName} (Data) " +
+                "VALUES (@data); " +
                 "SELECT last_insert_rowid();";
 
-            command.Parameters.AddWithValue("@data", json);
+            insertCommand.Parameters.AddWithValue(
+                "@data",
+                initialJson);
 
-            int id = Convert.ToInt32(command.ExecuteScalar());
+            object? result = insertCommand.ExecuteScalar();
+
+            if (result == null || result == DBNull.Value)
+            {
+                throw new InvalidOperationException(
+                    "Failed to generate a database record ID.");
+            }
+
+            int id = Convert.ToInt32(result);
+
+            if (id <= 0)
+            {
+                throw new InvalidOperationException(
+                    "SQLite generated an invalid record ID.");
+            }
 
             SetEntityId(entity, id);
 
-            Update(id, entity);
+            string updatedJson =
+                JsonSerializer.Serialize(entity, jsonOptions);
+
+            using var updateCommand = connection.CreateCommand();
+
+            updateCommand.Transaction = transaction;
+
+            updateCommand.CommandText =
+                $"UPDATE {QuotedTableName} " +
+                "SET Data = @data WHERE Id = @id;";
+
+            updateCommand.Parameters.AddWithValue(
+                "@data",
+                updatedJson);
+
+            updateCommand.Parameters.AddWithValue("@id", id);
+
+            int affectedRows = updateCommand.ExecuteNonQuery();
+
+            if (affectedRows != 1)
+            {
+                throw new InvalidOperationException(
+                    "Failed to save the complete entity.");
+            }
+
+            transaction.Commit();
 
             return id;
         }
-
-        public virtual bool Update(int id, T entity)
+        catch
         {
-            ArgumentNullException.ThrowIfNull(entity);
+            transaction.Rollback();
+            throw;
+        }
+    }
 
-            if (id <= 0)
-                throw new ArgumentException("Invalid record ID.");
+    public virtual bool Update(int id, T entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
 
-            SetEntityId(entity, id);
-
-            string json = JsonSerializer.Serialize(entity, jsonOptions);
-
-            using var connection = DatabaseConnection.GetConnection();
-            using var command = connection.CreateCommand();
-
-            command.CommandText =
-                $"UPDATE [{tableName}] SET Data = @data WHERE Id = @id;";
-
-            command.Parameters.AddWithValue("@data", json);
-            command.Parameters.AddWithValue("@id", id);
-
-            return command.ExecuteNonQuery() > 0;
+        if (id <= 0)
+        {
+            throw new ArgumentException(
+                "Invalid record ID.",
+                nameof(id));
         }
 
-        public virtual T? GetById(int id)
+        SetEntityId(entity, id);
+
+        string json =
+            JsonSerializer.Serialize(entity, jsonOptions);
+
+        using var connection = DatabaseConnection.GetConnection();
+        using var command = connection.CreateCommand();
+
+        command.CommandText =
+            $"UPDATE {QuotedTableName} " +
+            "SET Data = @data WHERE Id = @id;";
+
+        command.Parameters.AddWithValue("@data", json);
+        command.Parameters.AddWithValue("@id", id);
+
+        return command.ExecuteNonQuery() > 0;
+    }
+
+    public virtual T? GetById(int id)
+    {
+        if (id <= 0)
         {
-            using var connection = DatabaseConnection.GetConnection();
-            using var command = connection.CreateCommand();
-
-            command.CommandText =
-                $"SELECT Data FROM [{tableName}] WHERE Id = @id;";
-
-            command.Parameters.AddWithValue("@id", id);
-
-            var result = command.ExecuteScalar();
-
-            if (result == null || result == DBNull.Value)
-                return null;
-
-            return JsonSerializer.Deserialize<T>(
-                Convert.ToString(result)!, jsonOptions);
+            return null;
         }
 
-        public virtual List<T> GetAll()
+        using var connection = DatabaseConnection.GetConnection();
+        using var command = connection.CreateCommand();
+
+        command.CommandText =
+            $"SELECT Data FROM {QuotedTableName} WHERE Id = @id;";
+
+        command.Parameters.AddWithValue("@id", id);
+
+        object? result = command.ExecuteScalar();
+
+        if (result == null || result == DBNull.Value)
         {
-            var records = new List<T>();
+            return null;
+        }
 
-            using var connection = DatabaseConnection.GetConnection();
-            using var command = connection.CreateCommand();
+        return JsonSerializer.Deserialize<T>(
+            Convert.ToString(result)!,
+            jsonOptions);
+    }
 
-            command.CommandText =
-                $"SELECT Data FROM [{tableName}] ORDER BY Id DESC;";
+    public virtual List<T> GetAll()
+    {
+        var records = new List<T>();
 
-            using var reader = command.ExecuteReader();
+        using var connection = DatabaseConnection.GetConnection();
+        using var command = connection.CreateCommand();
 
-            while (reader.Read())
+        command.CommandText =
+            $"SELECT Data FROM {QuotedTableName} ORDER BY Id DESC;";
+
+        using var reader = command.ExecuteReader();
+
+        while (reader.Read())
+        {
+            string json = reader.GetString(0);
+
+            T? entity = JsonSerializer.Deserialize<T>(
+                json,
+                jsonOptions);
+
+            if (entity != null)
             {
-                string json = reader.GetString(0);
-
-                var entity = JsonSerializer.Deserialize<T>(
-                    json, jsonOptions);
-
-                if (entity != null)
-                    records.Add(entity);
+                records.Add(entity);
             }
-
-            return records;
         }
 
-        public virtual bool Delete(int id)
+        return records;
+    }
+
+    public virtual bool Delete(int id)
+    {
+        if (id <= 0)
         {
-            if (id <= 0)
-                return false;
-
-            using var connection = DatabaseConnection.GetConnection();
-            using var command = connection.CreateCommand();
-
-            command.CommandText =
-                $"DELETE FROM [{tableName}] WHERE Id = @id;";
-
-            command.Parameters.AddWithValue("@id", id);
-
-            return command.ExecuteNonQuery() > 0;
+            return false;
         }
 
-        public virtual bool Exists(int id)
+        using var connection = DatabaseConnection.GetConnection();
+        using var command = connection.CreateCommand();
+
+        command.CommandText =
+            $"DELETE FROM {QuotedTableName} WHERE Id = @id;";
+
+        command.Parameters.AddWithValue("@id", id);
+
+        return command.ExecuteNonQuery() > 0;
+    }
+
+    public virtual bool Exists(int id)
+    {
+        if (id <= 0)
         {
-            using var connection = DatabaseConnection.GetConnection();
-            using var command = connection.CreateCommand();
-
-            command.CommandText =
-                $"SELECT COUNT(1) FROM [{tableName}] WHERE Id = @id;";
-
-            command.Parameters.AddWithValue("@id", id);
-
-            return Convert.ToInt32(command.ExecuteScalar()) > 0;
+            return false;
         }
 
-        public virtual int Count()
-        {
-            using var connection = DatabaseConnection.GetConnection();
-            using var command = connection.CreateCommand();
+        using var connection = DatabaseConnection.GetConnection();
+        using var command = connection.CreateCommand();
 
-            command.CommandText =
-                $"SELECT COUNT(*) FROM [{tableName}];";
+        command.CommandText =
+            $"SELECT EXISTS(" +
+            $"SELECT 1 FROM {QuotedTableName} WHERE Id = @id);";
 
-            return Convert.ToInt32(command.ExecuteScalar());
-        }
+        command.Parameters.AddWithValue("@id", id);
 
-        public virtual bool DeleteAll()
-        {
-            using var connection = DatabaseConnection.GetConnection();
-            using var command = connection.CreateCommand();
+        return Convert.ToInt32(command.ExecuteScalar()) == 1;
+    }
 
-            command.CommandText = $"DELETE FROM [{tableName}];";
+    public virtual int Count()
+    {
+        using var connection = DatabaseConnection.GetConnection();
+        using var command = connection.CreateCommand();
 
-            command.ExecuteNonQuery();
-            return true;
-        }
+        command.CommandText =
+            $"SELECT COUNT(*) FROM {QuotedTableName};";
 
-        public virtual List<T> Find(Func<T, bool> predicate)
-        {
-            ArgumentNullException.ThrowIfNull(predicate);
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
 
-            return GetAll().Where(predicate).ToList();
-        }
+    public virtual bool DeleteAll()
+    {
+        using var connection = DatabaseConnection.GetConnection();
+        using var command = connection.CreateCommand();
 
-        public virtual T? FindFirst(Func<T, bool> predicate)
-        {
-            ArgumentNullException.ThrowIfNull(predicate);
+        command.CommandText =
+            $"DELETE FROM {QuotedTableName};";
 
-            return GetAll().FirstOrDefault(predicate);
-        }
+        command.ExecuteNonQuery();
+
+        return true;
+    }
+
+    public virtual List<T> Find(Func<T, bool> predicate)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+
+        return GetAll()
+            .Where(predicate)
+            .ToList();
+    }
+
+    public virtual T? FindFirst(Func<T, bool> predicate)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+
+        return GetAll().FirstOrDefault(predicate);
     }
 }
