@@ -82,6 +82,7 @@ namespace HospitalManagementSystem.Models
             LastName = lastName?.Trim() ?? string.Empty;
             Gender = NormalizeGender(gender);
             DateOfBirth = dateOfBirth;
+
             RegistrationDate = DateTime.Now;
             IsActive = true;
         }
@@ -134,13 +135,7 @@ namespace HospitalManagementSystem.Models
                 validationResults,
                 validateAllProperties: true);
 
-            bool genderValid =
-                string.Equals(Gender, "Male",
-                    StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(Gender, "Female",
-                    StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(Gender, "Other",
-                    StringComparison.OrdinalIgnoreCase);
+            bool genderValid = IsValidGender(Gender);
 
             bool bloodGroupValid =
                 string.IsNullOrWhiteSpace(BloodGroup) ||
@@ -151,14 +146,23 @@ namespace HospitalManagementSystem.Models
                 DateOfBirth.Date <= DateTime.Today;
 
             bool emergencyContactValid =
-                !string.IsNullOrWhiteSpace(EmergencyContactPhone) ||
-                string.IsNullOrWhiteSpace(EmergencyContactName);
+                (string.IsNullOrWhiteSpace(EmergencyContactName) &&
+                 string.IsNullOrWhiteSpace(EmergencyContactPhone))
+                ||
+                (!string.IsNullOrWhiteSpace(EmergencyContactName) &&
+                 !string.IsNullOrWhiteSpace(EmergencyContactPhone));
+
+            bool datesValid =
+                RegistrationDate != default &&
+                (!UpdatedAt.HasValue ||
+                 UpdatedAt.Value != default);
 
             return annotationsValid &&
                    genderValid &&
                    bloodGroupValid &&
                    birthDateValid &&
                    emergencyContactValid &&
+                   datesValid &&
                    Id >= 0;
         }
 
@@ -167,17 +171,28 @@ namespace HospitalManagementSystem.Models
             string email,
             string address)
         {
-            Phone = phone?.Trim() ?? string.Empty;
-            Email = email?.Trim() ?? string.Empty;
-            Address = address?.Trim() ?? string.Empty;
+            string normalizedPhone = phone?.Trim() ?? string.Empty;
+            string normalizedEmail = email?.Trim() ?? string.Empty;
+            string normalizedAddress = address?.Trim() ?? string.Empty;
 
-            if (!ValidateProperty(nameof(Phone)) ||
-                !ValidateProperty(nameof(Email)) ||
-                !ValidateProperty(nameof(Address)))
+            if (!ValidateValue(
+                    normalizedPhone,
+                    nameof(Phone)) ||
+                !ValidateValue(
+                    normalizedEmail,
+                    nameof(Email)) ||
+                !ValidateValue(
+                    normalizedAddress,
+                    nameof(Address)))
             {
                 throw new ArgumentException(
                     "Contact information contains invalid values.");
             }
+
+            // Apply changes only after validation succeeds.
+            Phone = normalizedPhone;
+            Email = normalizedEmail;
+            Address = normalizedAddress;
 
             UpdatedAt = DateTime.Now;
         }
@@ -187,24 +202,36 @@ namespace HospitalManagementSystem.Models
             string? phone,
             string? relationship)
         {
-            EmergencyContactName = NormalizeOptional(name);
-            EmergencyContactPhone = NormalizeOptional(phone);
-            EmergencyContactRelationship = NormalizeOptional(relationship);
+            string? normalizedName = NormalizeOptional(name);
+            string? normalizedPhone = NormalizeOptional(phone);
+            string? normalizedRelationship = NormalizeOptional(relationship);
 
-            if (!ValidateProperty(nameof(EmergencyContactName)) ||
-                !ValidateProperty(nameof(EmergencyContactPhone)) ||
-                !ValidateProperty(nameof(EmergencyContactRelationship)))
+            if (!ValidateValue(
+                    normalizedName,
+                    nameof(EmergencyContactName)) ||
+                !ValidateValue(
+                    normalizedPhone,
+                    nameof(EmergencyContactPhone)) ||
+                !ValidateValue(
+                    normalizedRelationship,
+                    nameof(EmergencyContactRelationship)))
             {
                 throw new ArgumentException(
                     "Emergency contact information is invalid.");
             }
 
-            if (!string.IsNullOrWhiteSpace(EmergencyContactName) &&
-                string.IsNullOrWhiteSpace(EmergencyContactPhone))
+            bool hasName = !string.IsNullOrWhiteSpace(normalizedName);
+            bool hasPhone = !string.IsNullOrWhiteSpace(normalizedPhone);
+
+            if (hasName != hasPhone)
             {
                 throw new ArgumentException(
-                    "Emergency contact phone is required when a contact name is provided.");
+                    "Emergency contact name and phone must be provided together.");
             }
+
+            EmergencyContactName = normalizedName;
+            EmergencyContactPhone = normalizedPhone;
+            EmergencyContactRelationship = normalizedRelationship;
 
             UpdatedAt = DateTime.Now;
         }
@@ -214,22 +241,35 @@ namespace HospitalManagementSystem.Models
             string allergies,
             string history)
         {
-            BloodGroup = bloodGroup?.Trim().ToUpperInvariant() ?? string.Empty;
-            Allergies = NormalizeOptional(allergies);
-            MedicalHistory = NormalizeOptional(history);
+            string normalizedBloodGroup =
+                bloodGroup?.Trim().ToUpperInvariant() ?? string.Empty;
 
-            if (!IsSupportedBloodGroup(BloodGroup) &&
-                !string.IsNullOrWhiteSpace(BloodGroup))
+            string? normalizedAllergies = NormalizeOptional(allergies);
+            string? normalizedHistory = NormalizeOptional(history);
+
+            if (!string.IsNullOrWhiteSpace(normalizedBloodGroup) &&
+                !IsSupportedBloodGroup(normalizedBloodGroup))
             {
-                throw new ArgumentException("Invalid blood group.");
+                throw new ArgumentException(
+                    "Invalid blood group.",
+                    nameof(bloodGroup));
             }
 
-            if (!ValidateProperty(nameof(Allergies)) ||
-                !ValidateProperty(nameof(MedicalHistory)))
+            if (!ValidateValue(
+                    normalizedAllergies,
+                    nameof(Allergies)) ||
+                !ValidateValue(
+                    normalizedHistory,
+                    nameof(MedicalHistory)))
             {
                 throw new ArgumentException(
                     "Medical information exceeds the allowed length.");
             }
+
+            // Apply changes only after validation succeeds.
+            BloodGroup = normalizedBloodGroup;
+            Allergies = normalizedAllergies;
+            MedicalHistory = normalizedHistory;
 
             UpdatedAt = DateTime.Now;
         }
@@ -240,36 +280,57 @@ namespace HospitalManagementSystem.Models
             string gender,
             DateTime dateOfBirth)
         {
-            if (string.IsNullOrWhiteSpace(firstName) ||
-                string.IsNullOrWhiteSpace(lastName))
+            string normalizedFirstName = firstName?.Trim() ?? string.Empty;
+            string normalizedLastName = lastName?.Trim() ?? string.Empty;
+            string normalizedGender = NormalizeGender(gender);
+
+            if (!ValidateValue(
+                    normalizedFirstName,
+                    nameof(FirstName)) ||
+                !ValidateValue(
+                    normalizedLastName,
+                    nameof(LastName)))
             {
                 throw new ArgumentException(
-                    "First name and last name are required.");
+                    "First name and last name must each contain between 2 and 100 characters.");
+            }
+
+            if (!IsValidGender(normalizedGender))
+            {
+                throw new ArgumentException(
+                    "Gender must be Male, Female, or Other.",
+                    nameof(gender));
             }
 
             if (dateOfBirth == default ||
                 dateOfBirth.Date > DateTime.Today)
             {
                 throw new ArgumentException(
-                    "Date of birth cannot be in the future.");
+                    "Date of birth cannot be empty or in the future.",
+                    nameof(dateOfBirth));
             }
 
-            FirstName = firstName.Trim();
-            LastName = lastName.Trim();
-            Gender = NormalizeGender(gender);
+            // Apply changes only after all validation succeeds.
+            FirstName = normalizedFirstName;
+            LastName = normalizedLastName;
+            Gender = normalizedGender;
             DateOfBirth = dateOfBirth;
 
-            if (!ValidateProperty(nameof(FirstName)) ||
-                !ValidateProperty(nameof(LastName)) ||
-                !ValidateProperty(nameof(Gender)))
+            UpdatedAt = DateTime.Now;
+        }
+
+        public void UpdateNotes(string? notes)
+        {
+            string? normalizedNotes = NormalizeOptional(notes);
+
+            if (!ValidateValue(normalizedNotes, nameof(Notes)))
             {
                 throw new ArgumentException(
-                    "Personal information contains invalid values.");
+                    "Notes cannot exceed 2000 characters.",
+                    nameof(notes));
             }
 
-            if (!IsValidGender(Gender))
-                throw new ArgumentException("Invalid gender.");
-
+            Notes = normalizedNotes;
             UpdatedAt = DateTime.Now;
         }
 
@@ -291,13 +352,20 @@ namespace HospitalManagementSystem.Models
             FirstName = FirstName?.Trim() ?? string.Empty;
             LastName = LastName?.Trim() ?? string.Empty;
             Gender = NormalizeGender(Gender);
+
             Phone = Phone?.Trim() ?? string.Empty;
             Email = Email?.Trim() ?? string.Empty;
             Address = Address?.Trim() ?? string.Empty;
-            BloodGroup = BloodGroup?.Trim().ToUpperInvariant() ?? string.Empty;
 
-            EmergencyContactName = NormalizeOptional(EmergencyContactName);
-            EmergencyContactPhone = NormalizeOptional(EmergencyContactPhone);
+            BloodGroup =
+                BloodGroup?.Trim().ToUpperInvariant() ?? string.Empty;
+
+            EmergencyContactName =
+                NormalizeOptional(EmergencyContactName);
+
+            EmergencyContactPhone =
+                NormalizeOptional(EmergencyContactPhone);
+
             EmergencyContactRelationship =
                 NormalizeOptional(EmergencyContactRelationship);
 
@@ -306,7 +374,7 @@ namespace HospitalManagementSystem.Models
             Notes = NormalizeOptional(Notes);
         }
 
-        private bool ValidateProperty(string propertyName)
+        private bool ValidateValue(object? value, string propertyName)
         {
             var context = new ValidationContext(this)
             {
@@ -316,40 +384,58 @@ namespace HospitalManagementSystem.Models
             var results = new List<ValidationResult>();
 
             return Validator.TryValidateProperty(
-                GetPropertyValue(propertyName),
+                value,
                 context,
                 results);
-        }
-
-        private object? GetPropertyValue(string propertyName)
-        {
-            return GetType().GetProperty(propertyName)?.GetValue(this);
         }
 
         private static string NormalizeGender(string? gender)
         {
             string value = gender?.Trim() ?? string.Empty;
 
-            if (value.Equals("male", StringComparison.OrdinalIgnoreCase))
+            if (value.Equals(
+                    "Male",
+                    StringComparison.OrdinalIgnoreCase))
+            {
                 return "Male";
+            }
 
-            if (value.Equals("female", StringComparison.OrdinalIgnoreCase))
+            if (value.Equals(
+                    "Female",
+                    StringComparison.OrdinalIgnoreCase))
+            {
                 return "Female";
+            }
 
-            if (value.Equals("other", StringComparison.OrdinalIgnoreCase))
+            if (value.Equals(
+                    "Other",
+                    StringComparison.OrdinalIgnoreCase))
+            {
                 return "Other";
+            }
 
             return value;
         }
 
-        private static bool IsValidGender(string gender)
+        private static bool IsValidGender(string? gender)
         {
-            return gender == "Male" ||
-                   gender == "Female" ||
-                   gender == "Other";
+            return string.Equals(
+                       gender,
+                       "Male",
+                       StringComparison.OrdinalIgnoreCase)
+                   ||
+                   string.Equals(
+                       gender,
+                       "Female",
+                       StringComparison.OrdinalIgnoreCase)
+                   ||
+                   string.Equals(
+                       gender,
+                       "Other",
+                       StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool IsSupportedBloodGroup(string bloodGroup)
+        private static bool IsSupportedBloodGroup(string? bloodGroup)
         {
             string[] supportedGroups =
             {
