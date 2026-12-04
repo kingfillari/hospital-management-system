@@ -66,7 +66,6 @@ namespace HospitalManagementSystem.Forms
         {
             Text = "HospitalPro | Hospital Management System";
 
-            // Fit the available desktop instead of using a fixed window size.
             StartPosition = FormStartPosition.CenterScreen;
             WindowState = FormWindowState.Maximized;
             MinimumSize = new Size(850, 550);
@@ -123,7 +122,8 @@ namespace HospitalManagementSystem.Forms
                 TextAlign = ContentAlignment.MiddleCenter,
                 Anchor = AnchorStyles.Top |
                          AnchorStyles.Left |
-                         AnchorStyles.Right
+                         AnchorStyles.Right,
+                UseCompatibleTextRendering = true
             };
 
             Label navigationLabel = new Label
@@ -290,26 +290,35 @@ namespace HospitalManagementSystem.Forms
             pageTitleLabel = new Label
             {
                 Text = "Dashboard",
-                Location = new Point(25, 22),
-                AutoSize = true,
+                Location = new Point(25, 15),
+                Size = new Size(300, 55),
+                AutoSize = false,
+                AutoEllipsis = true,
                 Font = new Font("Segoe UI", 19F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(35, 48, 68)
+                ForeColor = Color.FromArgb(35, 48, 68),
+                TextAlign = ContentAlignment.MiddleLeft,
+                UseCompatibleTextRendering = true
             };
 
             welcomeLabel = new Label
             {
                 Text = "Welcome, " + username,
-                AutoSize = true,
+                AutoSize = false,
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-                ForeColor = Color.FromArgb(45, 100, 150)
+                ForeColor = Color.FromArgb(45, 100, 150),
+                TextAlign = ContentAlignment.MiddleRight,
+                AutoEllipsis = true,
+                UseCompatibleTextRendering = true
             };
 
             dateLabel = new Label
             {
                 Text = DateTime.Now.ToString("dd MMM yyyy"),
-                AutoSize = true,
+                AutoSize = false,
                 Font = new Font("Segoe UI", 9F),
-                ForeColor = Color.Gray
+                ForeColor = Color.Gray,
+                TextAlign = ContentAlignment.MiddleRight,
+                UseCompatibleTextRendering = true
             };
 
             headerPanel.Controls.Add(pageTitleLabel);
@@ -321,26 +330,55 @@ namespace HospitalManagementSystem.Forms
 
         private void PositionHeaderLabels()
         {
-            if (welcomeLabel == null ||
+            if (pageTitleLabel == null ||
+                welcomeLabel == null ||
                 dateLabel == null ||
                 headerPanel == null)
             {
                 return;
             }
 
-            int rightPosition = headerPanel.ClientSize.Width - 25;
+            int headerWidth = headerPanel.ClientSize.Width;
+            int rightMargin = 25;
+            int leftMargin = 25;
+
+            int rightSectionWidth = Math.Max(
+                220,
+                Math.Max(
+                    welcomeLabel.PreferredWidth,
+                    dateLabel.PreferredWidth));
+
+            rightSectionWidth = Math.Min(
+                rightSectionWidth,
+                Math.Max(180, headerWidth - 260));
+
+            int rightPosition = Math.Max(
+                leftMargin + 180,
+                headerWidth - rightMargin - rightSectionWidth);
 
             welcomeLabel.Location = new Point(
-                Math.Max(
-                    220,
-                    rightPosition - welcomeLabel.Width),
-                15);
+                rightPosition,
+                10);
+
+            welcomeLabel.Size = new Size(
+                Math.Max(160, headerWidth - rightPosition - rightMargin),
+                30);
 
             dateLabel.Location = new Point(
-                Math.Max(
-                    220,
-                    rightPosition - dateLabel.Width),
-                42);
+                rightPosition,
+                40);
+
+            dateLabel.Size = new Size(
+                Math.Max(160, headerWidth - rightPosition - rightMargin),
+                25);
+
+            pageTitleLabel.Location = new Point(
+                leftMargin,
+                12);
+
+            pageTitleLabel.Size = new Size(
+                Math.Max(120, rightPosition - leftMargin - 20),
+                55);
         }
 
         private void MainForm_Resize(object? sender, EventArgs e)
