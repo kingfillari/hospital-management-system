@@ -19,7 +19,14 @@ namespace HospitalManagementSystem.Data.Repositories
             if (!appointment.IsValid())
             {
                 throw new ArgumentException(
-                    "Appointment information is invalid.");
+                    "Appointment information is invalid.",
+                    nameof(appointment));
+            }
+
+            if (AppointmentNumberExists(appointment.AppointmentNumber))
+            {
+                throw new InvalidOperationException(
+                    "Appointment number already exists.");
             }
 
             if (HasDoctorConflict(appointment))
@@ -34,31 +41,45 @@ namespace HospitalManagementSystem.Data.Repositories
         public Appointment? GetByAppointmentNumber(string number)
         {
             if (string.IsNullOrWhiteSpace(number))
-            {
                 return null;
-            }
+
+            string normalizedNumber = number.Trim();
 
             return FindFirst(appointment =>
                 string.Equals(
                     appointment.AppointmentNumber,
-                    number.Trim(),
+                    normalizedNumber,
                     StringComparison.OrdinalIgnoreCase));
+        }
+
+        public bool AppointmentNumberExists(string number)
+        {
+            return GetByAppointmentNumber(number) != null;
         }
 
         public List<Appointment> GetByPatient(int patientId)
         {
+            if (patientId <= 0)
+                return new List<Appointment>();
+
             return Find(appointment =>
                 appointment.PatientId == patientId);
         }
 
         public List<Appointment> GetByDoctor(int doctorId)
         {
+            if (doctorId <= 0)
+                return new List<Appointment>();
+
             return Find(appointment =>
                 appointment.DoctorId == doctorId);
         }
 
         public List<Appointment> GetByDepartment(int departmentId)
         {
+            if (departmentId <= 0)
+                return new List<Appointment>();
+
             return Find(appointment =>
                 appointment.DepartmentId == departmentId);
         }
@@ -66,35 +87,30 @@ namespace HospitalManagementSystem.Data.Repositories
         public List<Appointment> GetAppointmentsByStatus(string status)
         {
             if (string.IsNullOrWhiteSpace(status))
-            {
                 return new List<Appointment>();
-            }
+
+            string normalizedStatus = status.Trim();
 
             return Find(appointment =>
                 string.Equals(
                     appointment.Status,
-                    status.Trim(),
+                    normalizedStatus,
                     StringComparison.OrdinalIgnoreCase));
         }
 
         public List<Appointment> GetAppointmentsForDate(DateTime date)
         {
             return Find(appointment =>
-                appointment.AppointmentDate.Date == date.Date);
+                appointment.AppointmentDate.Date == date.Date)
+                .OrderBy(appointment => appointment.AppointmentTime)
+                .ToList();
         }
 
         public List<Appointment> GetUpcomingAppointments()
         {
             return Find(appointment =>
                 appointment.IsUpcoming() &&
-                !string.Equals(
-                    appointment.Status,
-                    "Cancelled",
-                    StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(
-                    appointment.Status,
-                    "Completed",
-                    StringComparison.OrdinalIgnoreCase))
+                !IsCancelledOrCompleted(appointment.Status))
                 .OrderBy(appointment => appointment.AppointmentDate)
                 .ThenBy(appointment => appointment.AppointmentTime)
                 .ToList();
@@ -103,18 +119,16 @@ namespace HospitalManagementSystem.Data.Repositories
         public List<Appointment> SearchAppointments(string term)
         {
             if (string.IsNullOrWhiteSpace(term))
-            {
                 return GetAll();
-            }
 
-            string search = term.Trim().ToLowerInvariant();
+            string search = term.Trim();
 
             return Find(appointment =>
-                (appointment.AppointmentNumber ?? "").ToLowerInvariant().Contains(search) ||
-                (appointment.PatientName ?? "").ToLowerInvariant().Contains(search) ||
-                (appointment.DoctorName ?? "").ToLowerInvariant().Contains(search) ||
-                (appointment.DepartmentName ?? "").ToLowerInvariant().Contains(search) ||
-                (appointment.Status ?? "").ToLowerInvariant().Contains(search));
+                ContainsText(appointment.AppointmentNumber, search) ||
+                ContainsText(appointment.PatientName, search) ||
+                ContainsText(appointment.DoctorName, search) ||
+                ContainsText(appointment.DepartmentName, search) ||
+                ContainsText(appointment.Status, search));
         }
 
         public bool UpdateAppointment(Appointment appointment)
@@ -122,8 +136,20 @@ namespace HospitalManagementSystem.Data.Repositories
             ArgumentNullException.ThrowIfNull(appointment);
 
             if (appointment.Id <= 0 || !appointment.IsValid())
-            {
                 return false;
+
+            Appointment? existingAppointment = GetById(appointment.Id);
+
+            if (existingAppointment == null)
+                return false;
+
+            Appointment? duplicate =
+                GetByAppointmentNumber(appointment.AppointmentNumber);
+
+            if (duplicate != null && duplicate.Id != appointment.Id)
+            {
+                throw new InvalidOperationException(
+                    "Another appointment already uses this appointment number.");
             }
 
             if (HasDoctorConflict(appointment))
@@ -137,12 +163,13 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public bool CompleteAppointment(int appointmentId)
         {
-            var appointment = GetById(appointmentId);
+            if (appointmentId <= 0)
+                return false;
+
+            Appointment? appointment = GetById(appointmentId);
 
             if (appointment == null)
-            {
                 return false;
-            }
 
             appointment.MarkCompleted();
 
@@ -153,20 +180,27 @@ namespace HospitalManagementSystem.Data.Repositories
             int appointmentId,
             string reason)
         {
-            var appointment = GetById(appointmentId);
-
-            if (appointment == null)
+            if (appointmentId <= 0 ||
+                string.IsNullOrWhiteSpace(reason))
             {
                 return false;
             }
 
-            appointment.Cancel(reason);
+            Appointment? appointment = GetById(appointmentId);
+
+            if (appointment == null)
+                return false;
+
+            appointment.Cancel(reason.Trim());
 
             return Update(appointmentId, appointment);
         }
 
         public bool DeleteAppointment(int appointmentId)
         {
+            if (appointmentId <= 0)
+                return false;
+
             return Delete(appointmentId);
         }
 
@@ -198,15 +232,30 @@ namespace HospitalManagementSystem.Data.Repositories
                 existing.AppointmentDate.Date ==
                     candidate.AppointmentDate.Date &&
                 existing.AppointmentTime == candidate.AppointmentTime &&
-                !string.Equals(
-                    existing.Status,
-                    "Cancelled",
-                    StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(
-                    existing.Status,
-                    "Completed",
-                    StringComparison.OrdinalIgnoreCase))
+                !IsCancelledOrCompleted(existing.Status))
                 .Any();
+        }
+
+        private static bool IsCancelledOrCompleted(string? status)
+        {
+            return string.Equals(
+                       status,
+                       "Cancelled",
+                       StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(
+                       status,
+                       "Completed",
+                       StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool ContainsText(
+            string? source,
+            string searchTerm)
+        {
+            return !string.IsNullOrEmpty(source) &&
+                   source.Contains(
+                       searchTerm,
+                       StringComparison.OrdinalIgnoreCase);
         }
     }
 }
