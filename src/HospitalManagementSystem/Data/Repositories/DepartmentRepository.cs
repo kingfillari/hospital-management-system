@@ -17,12 +17,23 @@ namespace HospitalManagementSystem.Data.Repositories
             ArgumentNullException.ThrowIfNull(department);
 
             if (!department.IsValid())
+            {
                 throw new ArgumentException(
-                    "Department information is invalid.");
+                    "Department information is invalid.",
+                    nameof(department));
+            }
 
             if (DepartmentNameExists(department.Name))
+            {
                 throw new InvalidOperationException(
                     "Department name already exists.");
+            }
+
+            if (DepartmentNumberExists(department.DepartmentNumber))
+            {
+                throw new InvalidOperationException(
+                    "Department number already exists.");
+            }
 
             return Insert(department);
         }
@@ -32,10 +43,12 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(number))
                 return null;
 
+            string normalizedNumber = number.Trim();
+
             return FindFirst(department =>
                 string.Equals(
                     department.DepartmentNumber,
-                    number.Trim(),
+                    normalizedNumber,
                     StringComparison.OrdinalIgnoreCase));
         }
 
@@ -44,16 +57,23 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(name))
                 return null;
 
+            string normalizedName = name.Trim();
+
             return FindFirst(department =>
                 string.Equals(
                     department.Name,
-                    name.Trim(),
+                    normalizedName,
                     StringComparison.OrdinalIgnoreCase));
         }
 
         public bool DepartmentNameExists(string name)
         {
             return GetByName(name) != null;
+        }
+
+        public bool DepartmentNumberExists(string number)
+        {
+            return GetByDepartmentNumber(number) != null;
         }
 
         public List<Department> GetActiveDepartments()
@@ -66,13 +86,13 @@ namespace HospitalManagementSystem.Data.Repositories
             if (string.IsNullOrWhiteSpace(searchTerm))
                 return GetAll();
 
-            string term = searchTerm.Trim().ToLowerInvariant();
+            string term = searchTerm.Trim();
 
             return Find(department =>
-                (department.Name ?? "").ToLowerInvariant().Contains(term) ||
-                (department.DepartmentNumber ?? "").ToLowerInvariant().Contains(term) ||
-                (department.Location ?? "").ToLowerInvariant().Contains(term) ||
-                (department.Description ?? "").ToLowerInvariant().Contains(term));
+                ContainsText(department.Name, term) ||
+                ContainsText(department.DepartmentNumber, term) ||
+                ContainsText(department.Location, term) ||
+                ContainsText(department.Description, term));
         }
 
         public bool UpdateDepartment(Department department)
@@ -82,11 +102,33 @@ namespace HospitalManagementSystem.Data.Repositories
             if (department.Id <= 0 || !department.IsValid())
                 return false;
 
-            var existing = GetByName(department.Name);
+            Department? existingDepartment = GetById(department.Id);
 
-            if (existing != null && existing.Id != department.Id)
+            if (existingDepartment == null)
+                return false;
+
+            Department? departmentWithSameName =
+                GetByName(department.Name);
+
+            if (departmentWithSameName != null &&
+                departmentWithSameName.Id != department.Id)
+            {
                 throw new InvalidOperationException(
                     "Another department already uses this name.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(department.DepartmentNumber))
+            {
+                Department? departmentWithSameNumber =
+                    GetByDepartmentNumber(department.DepartmentNumber);
+
+                if (departmentWithSameNumber != null &&
+                    departmentWithSameNumber.Id != department.Id)
+                {
+                    throw new InvalidOperationException(
+                        "Another department already uses this department number.");
+                }
+            }
 
             return Update(department.Id, department);
         }
@@ -96,19 +138,31 @@ namespace HospitalManagementSystem.Data.Repositories
             int doctorId,
             string doctorName)
         {
-            var department = GetById(departmentId);
+            if (departmentId <= 0 ||
+                doctorId <= 0 ||
+                string.IsNullOrWhiteSpace(doctorName))
+            {
+                return false;
+            }
 
-            if (department == null)
+            Department? department = GetById(departmentId);
+
+            if (department == null || !department.IsActive)
                 return false;
 
-            department.AssignHeadDoctor(doctorId, doctorName);
+            department.AssignHeadDoctor(
+                doctorId,
+                doctorName.Trim());
 
             return Update(departmentId, department);
         }
 
         public bool RemoveDepartmentHead(int departmentId)
         {
-            var department = GetById(departmentId);
+            if (departmentId <= 0)
+                return false;
+
+            Department? department = GetById(departmentId);
 
             if (department == null)
                 return false;
@@ -120,11 +174,17 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public bool RegisterPatientOccupancy(int departmentId)
         {
-            var department = GetById(departmentId);
+            if (departmentId <= 0)
+                return false;
+
+            Department? department = GetById(departmentId);
 
             if (department == null ||
+                !department.IsActive ||
                 !department.HasAvailableCapacity())
+            {
                 return false;
+            }
 
             department.RegisterOccupancy();
 
@@ -133,11 +193,16 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public bool ReleasePatientOccupancy(int departmentId)
         {
-            var department = GetById(departmentId);
+            if (departmentId <= 0)
+                return false;
+
+            Department? department = GetById(departmentId);
 
             if (department == null ||
                 department.CurrentOccupancy <= 0)
+            {
                 return false;
+            }
 
             department.ReleaseOccupancy();
 
@@ -182,16 +247,31 @@ namespace HospitalManagementSystem.Data.Repositories
 
         public bool DeleteDepartment(int departmentId)
         {
-            var department = GetById(departmentId);
+            if (departmentId <= 0)
+                return false;
+
+            Department? department = GetById(departmentId);
 
             if (department == null)
                 return false;
 
             if (department.CurrentOccupancy > 0)
+            {
                 throw new InvalidOperationException(
                     "Cannot delete a department with registered occupancy.");
+            }
 
             return Delete(departmentId);
+        }
+
+        private static bool ContainsText(
+            string? source,
+            string searchTerm)
+        {
+            return !string.IsNullOrEmpty(source) &&
+                   source.Contains(
+                       searchTerm,
+                       StringComparison.OrdinalIgnoreCase);
         }
     }
 }
