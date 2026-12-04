@@ -1,4 +1,12 @@
+
+# ============================================================
+# HOSPITAL MANAGEMENT SYSTEM - GIT IGNORE
+# .NET 10 | Windows Forms | SQLite | xUnit
+# ============================================================
+
+# ------------------------------------------------------------
 # Visual Studio / .NET
+# ------------------------------------------------------------
 .vs/
 **/bin/
 **/obj/
@@ -7,73 +15,135 @@
 *.userosscache
 *.sln.docstates
 *.cache
+*.pidb
+*.svclog
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.VC.VC.opendb
 
+# ------------------------------------------------------------
 # Build and test outputs
+# ------------------------------------------------------------
 TestResults/
+**/TestResults/
 coverage/
 coverage.*
 *.trx
 *.coverage
 *.coveragexml
+*.gcov
+*.lcov
 
+# ------------------------------------------------------------
 # IDE and editor files
+# ------------------------------------------------------------
 .idea/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
 *.swp
 *.swo
+*~
 
+# ------------------------------------------------------------
 # Local environment and secrets
+# ------------------------------------------------------------
 .env
 .env.*
 !.env.example
 secrets.json
+**/secrets.json
 appsettings.Development.local.json
 *.pfx
 *.p12
 *.key
 *.pem
+*.cer
+*.crt
 
+# ------------------------------------------------------------
 # Logs and temporary files
+# ------------------------------------------------------------
 logs/
 *.log
 *.tmp
 *.temp
 *.bak
 *.old
+*.orig
+*.rej
 
-# OS files
+# ------------------------------------------------------------
+# Operating system files
+# ------------------------------------------------------------
 .DS_Store
 Thumbs.db
 Desktop.ini
+$RECYCLE.BIN/
 
+# ------------------------------------------------------------
 # User-generated exports and documents
+# ------------------------------------------------------------
 exports/
 documents/
 uploads/
 *.csv
 *.xlsx
 
+# ------------------------------------------------------------
 # Database backups and temporary SQLite files
+# ------------------------------------------------------------
 database/backups/*
 !database/backups/.gitkeep
+
+**/backups/*
+!**/backups/.gitkeep
+
 *.db-shm
 *.db-wal
 *.sqlite-shm
 *.sqlite-wal
 
-# Keep the explicitly versioned development database only if desired.
-# Uncomment the next line if database/hospital.db should not be committed:
-# database/hospital.db
+# ------------------------------------------------------------
+# Database files
+# ------------------------------------------------------------
+# Keep your development database versioned if required.
+# Uncomment these rules if database files must never be committed:
+# *.db
+# *.sqlite
+# *.sqlite3
 
+# ------------------------------------------------------------
 # Generated installers and packages
+# ------------------------------------------------------------
 publish/
 artifacts/
 *.msi
 *.exe
 *.zip
 *.nupkg
+*.snupkg
 
+# ------------------------------------------------------------
 # Generated documentation intermediates
+# ------------------------------------------------------------
 docs/~*
+~$*
+
+# ------------------------------------------------------------
+# Operating and deployment artifacts
+# ------------------------------------------------------------
+*.stackdump
+*.dmp
+*.dump
+*.crash
+
+# ------------------------------------------------------------
+# Keep important project files versioned
+# ------------------------------------------------------------
+!.gitignore
+!README.md
+!LICENSE
+!global.json
