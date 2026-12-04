@@ -1,3 +1,5 @@
+
+using HospitalManagementSystem.Helpers;
 using HospitalManagementSystem.Models;
 using HospitalManagementSystem.Validators;
 using Xunit;
@@ -63,7 +65,7 @@ public sealed class PatientTests
     {
         Patient patient = CreateValidPatient();
 
-        Assert.True(patient.IsAdult);
+        Assert.True(patient.IsAdult());
     }
 
     [Fact]
@@ -111,7 +113,7 @@ public sealed class PatientTests
     [Fact]
     public void PatientValidator_ShouldAcceptValidPatient()
     {
-        PatientValidator validator = new PatientValidator();
+        PatientValidator validator = new();
         Patient patient = CreateValidPatient();
 
         Assert.True(validator.IsValid(patient));
@@ -120,7 +122,7 @@ public sealed class PatientTests
     [Fact]
     public void PatientValidator_ShouldRejectMissingFirstName()
     {
-        PatientValidator validator = new PatientValidator();
+        PatientValidator validator = new();
         Patient patient = CreateValidPatient();
         patient.FirstName = string.Empty;
 
@@ -130,7 +132,7 @@ public sealed class PatientTests
     [Fact]
     public void PatientValidator_ShouldRejectMissingLastName()
     {
-        PatientValidator validator = new PatientValidator();
+        PatientValidator validator = new();
         Patient patient = CreateValidPatient();
         patient.LastName = string.Empty;
 
@@ -140,7 +142,7 @@ public sealed class PatientTests
     [Fact]
     public void PatientValidator_ShouldRejectInvalidEmail()
     {
-        PatientValidator validator = new PatientValidator();
+        PatientValidator validator = new();
         Patient patient = CreateValidPatient();
         patient.Email = "not-an-email";
 
@@ -150,7 +152,7 @@ public sealed class PatientTests
     [Fact]
     public void PatientValidator_ShouldRejectInvalidBloodGroup()
     {
-        PatientValidator validator = new PatientValidator();
+        PatientValidator validator = new();
         Patient patient = CreateValidPatient();
         patient.BloodGroup = "Z+";
 
@@ -160,7 +162,7 @@ public sealed class PatientTests
     [Fact]
     public void PatientValidator_ShouldRejectFutureDateOfBirth()
     {
-        PatientValidator validator = new PatientValidator();
+        PatientValidator validator = new();
         Patient patient = CreateValidPatient();
         patient.DateOfBirth = DateTime.Today.AddDays(1);
 
@@ -197,12 +199,14 @@ public sealed class PatientTests
     [Fact]
     public void PatientValidator_ShouldReturnErrorsForInvalidPatient()
     {
-        PatientValidator validator = new PatientValidator();
+        PatientValidator validator = new();
         Patient patient = CreateValidPatient();
-        patient.Phone = "";
+        patient.Phone = string.Empty;
 
-        var errors = validator.GetErrors(patient);
+        bool isValid = validator.IsValid(patient);
+        var errors = validator.GetErrors();
 
+        Assert.False(isValid);
         Assert.NotEmpty(errors);
     }
 }
