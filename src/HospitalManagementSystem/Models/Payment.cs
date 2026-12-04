@@ -7,6 +7,8 @@ namespace HospitalManagementSystem.Models
 {
     public class Payment
     {
+        private const decimal MaximumAmount = 100000000m;
+
         public int Id { get; set; }
 
         [Required]
@@ -94,8 +96,8 @@ namespace HospitalManagementSystem.Models
             if (Id < 0 ||
                 BillId <= 0 ||
                 PatientId <= 0 ||
-                Amount <= 0 ||
-                Amount > 100000000)
+                Amount <= 0m ||
+                Amount > MaximumAmount)
             {
                 return false;
             }
@@ -107,20 +109,31 @@ namespace HospitalManagementSystem.Models
             }
 
             if (PaymentDate == default ||
-                PaymentDate > DateTime.Now ||
-                CreatedAt == default)
+                CreatedAt == default ||
+                PaymentDate > DateTime.Now.AddMinutes(5) ||
+                CreatedAt > DateTime.Now.AddMinutes(5))
             {
                 return false;
             }
 
             if (UpdatedAt.HasValue &&
-                UpdatedAt.Value == default)
+                (UpdatedAt.Value == default ||
+                 UpdatedAt.Value > DateTime.Now.AddMinutes(5)))
             {
                 return false;
             }
 
+            if (PaymentDate < CreatedAt.AddMinutes(-5))
+                return false;
+
             if (!IsSupportedStatus(Status))
                 return false;
+
+            if (string.IsNullOrWhiteSpace(PaymentNumber) ||
+                string.IsNullOrWhiteSpace(PaymentMethod))
+            {
+                return false;
+            }
 
             return true;
         }
@@ -157,6 +170,9 @@ namespace HospitalManagementSystem.Models
                     "A refunded payment cannot be completed again.");
             }
 
+            if (IsCompleted())
+                return;
+
             Status = "Completed";
             UpdatedAt = DateTime.Now;
         }
@@ -168,6 +184,9 @@ namespace HospitalManagementSystem.Models
                 throw new InvalidOperationException(
                     "A refunded payment cannot be marked pending.");
             }
+
+            if (IsPending())
+                return;
 
             Status = "Pending";
             UpdatedAt = DateTime.Now;
@@ -199,16 +218,17 @@ namespace HospitalManagementSystem.Models
 
             string refundNote = "Refund reason: " + trimmedReason;
 
-            Notes = string.IsNullOrWhiteSpace(Notes)
+            string updatedNotes = string.IsNullOrWhiteSpace(Notes)
                 ? refundNote
                 : Notes.Trim() + Environment.NewLine + refundNote;
 
-            if (Notes.Length > 2000)
+            if (updatedNotes.Length > 2000)
             {
                 throw new InvalidOperationException(
                     "Adding this refund reason would exceed the notes limit.");
             }
 
+            Notes = updatedNotes;
             Status = "Refunded";
             UpdatedAt = DateTime.Now;
         }
@@ -282,6 +302,82 @@ namespace HospitalManagementSystem.Models
 
             ReceivedBy = NormalizeOptional(receiverName);
             ReceivedByUserId = receiverUserId;
+            UpdatedAt = DateTime.Now;
+        }
+
+        public void UpdatePaymentDetails(
+            string paymentMethod,
+            string? transactionReference,
+            string? notes)
+        {
+            if (string.IsNullOrWhiteSpace(paymentMethod) ||
+                paymentMethod.Trim().Length > 40)
+            {
+                throw new ArgumentException(
+                    "Payment method must contain between 1 and 40 characters.",
+                    nameof(paymentMethod));
+            }
+
+            if (transactionReference?.Trim().Length > 100)
+            {
+                throw new ArgumentException(
+                    "Transaction reference cannot exceed 100 characters.",
+                    nameof(transactionReference));
+            }
+
+            if (notes?.Length > 2000)
+            {
+                throw new ArgumentException(
+                    "Notes cannot exceed 2000 characters.",
+                    nameof(notes));
+            }
+
+            PaymentMethod = paymentMethod.Trim();
+            TransactionReference = NormalizeOptional(transactionReference);
+            Notes = NormalizeOptional(notes);
+
+            UpdatedAt = DateTime.Now;
+        }
+
+        public void UpdateLinkedRecords(
+            int billId,
+            int patientId,
+            string? invoiceNumber,
+            string? patientName)
+        {
+            if (billId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(billId),
+                    "Bill ID must be positive.");
+            }
+
+            if (patientId <= 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(patientId),
+                    "Patient ID must be positive.");
+            }
+
+            if (invoiceNumber?.Trim().Length > 30)
+            {
+                throw new ArgumentException(
+                    "Invoice number cannot exceed 30 characters.",
+                    nameof(invoiceNumber));
+            }
+
+            if (patientName?.Trim().Length > 150)
+            {
+                throw new ArgumentException(
+                    "Patient name cannot exceed 150 characters.",
+                    nameof(patientName));
+            }
+
+            BillId = billId;
+            PatientId = patientId;
+            InvoiceNumber = invoiceNumber?.Trim() ?? string.Empty;
+            PatientName = patientName?.Trim() ?? string.Empty;
+
             UpdatedAt = DateTime.Now;
         }
 
