@@ -1,189 +1,308 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using HospitalManagementSystem.Models;
 
-namespace HospitalManagementSystem.Data.Repositories
+namespace HospitalManagementSystem.Data.Repositories;
+
+public class PatientRepository : JsonRepository<Patient>
 {
-    public class PatientRepository : JsonRepository<Patient>
+    public PatientRepository() : base("Patients")
     {
-        public PatientRepository() : base("Patients")
+    }
+
+    // ============================================================
+    // PATIENT REGISTRATION
+    // ============================================================
+
+    public int RegisterPatient(Patient patient)
+    {
+        ArgumentNullException.ThrowIfNull(patient);
+
+        if (!patient.IsValid())
         {
+            throw new ArgumentException(
+                "Patient information is invalid.",
+                nameof(patient));
         }
 
-        public int RegisterPatient(Patient patient)
+        if (PatientNumberExists(patient.PatientNumber))
         {
-            ArgumentNullException.ThrowIfNull(patient);
-
-            if (!patient.IsValid())
-                throw new ArgumentException("Patient information is invalid.");
-
-            if (PatientNumberExists(patient.PatientNumber))
-                throw new InvalidOperationException(
-                    "Patient number already exists.");
-
-            return Insert(patient);
+            throw new InvalidOperationException(
+                "Patient number already exists.");
         }
 
-        public Patient? GetByPatientNumber(string patientNumber)
-        {
-            if (string.IsNullOrWhiteSpace(patientNumber))
-                return null;
+        return Insert(patient);
+    }
 
-            return FindFirst(patient =>
-                string.Equals(
-                    patient.PatientNumber,
-                    patientNumber.Trim(),
-                    StringComparison.OrdinalIgnoreCase));
+    // ============================================================
+    // PATIENT LOOKUP
+    // ============================================================
+
+    public Patient? GetByPatientNumber(string patientNumber)
+    {
+        if (string.IsNullOrWhiteSpace(patientNumber))
+        {
+            return null;
         }
 
-        public bool PatientNumberExists(string patientNumber)
+        string normalizedNumber = patientNumber.Trim();
+
+        return FindFirst(patient =>
+            string.Equals(
+                patient.PatientNumber?.Trim(),
+                normalizedNumber,
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool PatientNumberExists(string patientNumber)
+    {
+        return GetByPatientNumber(patientNumber) != null;
+    }
+
+    public Patient? GetByPhone(string phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone))
         {
-            return GetByPatientNumber(patientNumber) != null;
+            return null;
         }
 
-        public Patient? GetByPhone(string phone)
-        {
-            if (string.IsNullOrWhiteSpace(phone))
-                return null;
+        string normalizedPhone = phone.Trim();
 
-            return FindFirst(patient =>
-                patient.Phone == phone.Trim());
+        return FindFirst(patient =>
+            string.Equals(
+                patient.Phone?.Trim(),
+                normalizedPhone,
+                StringComparison.Ordinal));
+    }
+
+    public Patient? GetByEmail(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return null;
         }
 
-        public Patient? GetByEmail(string email)
-        {
-            if (string.IsNullOrWhiteSpace(email))
-                return null;
+        string normalizedEmail = email.Trim();
 
-            return FindFirst(patient =>
-                string.Equals(
-                    patient.Email,
-                    email.Trim(),
-                    StringComparison.OrdinalIgnoreCase));
+        return FindFirst(patient =>
+            string.Equals(
+                patient.Email?.Trim(),
+                normalizedEmail,
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ============================================================
+    // PATIENT STATUS
+    // ============================================================
+
+    public List<Patient> GetActivePatients()
+    {
+        return Find(patient => patient.IsActive);
+    }
+
+    public List<Patient> GetInactivePatients()
+    {
+        return Find(patient => !patient.IsActive);
+    }
+
+    public bool DeactivatePatient(int patientId)
+    {
+        if (patientId <= 0)
+        {
+            return false;
         }
 
-        public List<Patient> GetActivePatients()
+        Patient? patient = GetById(patientId);
+
+        if (patient == null || !patient.IsActive)
         {
-            return Find(patient => patient.IsActive);
+            return false;
         }
 
-        public List<Patient> GetInactivePatients()
+        patient.Deactivate();
+
+        return Update(patientId, patient);
+    }
+
+    public bool ActivatePatient(int patientId)
+    {
+        if (patientId <= 0)
         {
-            return Find(patient => !patient.IsActive);
+            return false;
         }
 
-        public List<Patient> SearchPatients(string searchTerm)
+        Patient? patient = GetById(patientId);
+
+        if (patient == null || patient.IsActive)
         {
-            if (string.IsNullOrWhiteSpace(searchTerm))
-                return GetAll();
-
-            string term = searchTerm.Trim().ToLowerInvariant();
-
-            return Find(patient =>
-                (patient.FirstName ?? "").ToLowerInvariant().Contains(term) ||
-                (patient.LastName ?? "").ToLowerInvariant().Contains(term) ||
-                (patient.PatientNumber ?? "").ToLowerInvariant().Contains(term) ||
-                (patient.Phone ?? "").ToLowerInvariant().Contains(term) ||
-                (patient.Email ?? "").ToLowerInvariant().Contains(term));
+            return false;
         }
 
-        public List<Patient> GetPatientsByGender(string gender)
-        {
-            if (string.IsNullOrWhiteSpace(gender))
-                return new List<Patient>();
+        patient.Activate();
 
-            return Find(patient =>
-                string.Equals(
-                    patient.Gender,
-                    gender,
-                    StringComparison.OrdinalIgnoreCase));
+        return Update(patientId, patient);
+    }
+
+    // ============================================================
+    // PATIENT SEARCH
+    // ============================================================
+
+    public List<Patient> SearchPatients(string searchTerm)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            return GetAll();
         }
 
-        public List<Patient> GetPatientsByBloodGroup(string bloodGroup)
-        {
-            if (string.IsNullOrWhiteSpace(bloodGroup))
-                return new List<Patient>();
+        string term = searchTerm.Trim();
 
-            return Find(patient =>
-                string.Equals(
-                    patient.BloodGroup,
-                    bloodGroup,
-                    StringComparison.OrdinalIgnoreCase));
+        return Find(patient =>
+            ContainsText(patient.FirstName, term) ||
+            ContainsText(patient.LastName, term) ||
+            ContainsText(patient.PatientNumber, term) ||
+            ContainsText(patient.Phone, term) ||
+            ContainsText(patient.Email, term));
+    }
+
+    private static bool ContainsText(
+        string? source,
+        string searchTerm)
+    {
+        return !string.IsNullOrEmpty(source) &&
+               source.IndexOf(
+                   searchTerm,
+                   StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    public List<Patient> GetPatientsByGender(string gender)
+    {
+        if (string.IsNullOrWhiteSpace(gender))
+        {
+            return new List<Patient>();
         }
 
-        public bool UpdatePatient(Patient patient)
+        string normalizedGender = gender.Trim();
+
+        return Find(patient =>
+            string.Equals(
+                patient.Gender?.Trim(),
+                normalizedGender,
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    public List<Patient> GetPatientsByBloodGroup(string bloodGroup)
+    {
+        if (string.IsNullOrWhiteSpace(bloodGroup))
         {
-            ArgumentNullException.ThrowIfNull(patient);
-
-            if (patient.Id <= 0 || !patient.IsValid())
-                return false;
-
-            var existing = GetByPatientNumber(patient.PatientNumber);
-
-            if (existing != null && existing.Id != patient.Id)
-                throw new InvalidOperationException(
-                    "Patient number belongs to another patient.");
-
-            return Update(patient.Id, patient);
+            return new List<Patient>();
         }
 
-        public bool DeactivatePatient(int patientId)
+        string normalizedBloodGroup = bloodGroup.Trim();
+
+        return Find(patient =>
+            string.Equals(
+                patient.BloodGroup?.Trim(),
+                normalizedBloodGroup,
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ============================================================
+    // PATIENT UPDATES
+    // ============================================================
+
+    public bool UpdatePatient(Patient patient)
+    {
+        ArgumentNullException.ThrowIfNull(patient);
+
+        if (patient.Id <= 0 || !patient.IsValid())
         {
-            var patient = GetById(patientId);
-
-            if (patient == null)
-                return false;
-
-            patient.Deactivate();
-
-            return Update(patientId, patient);
+            return false;
         }
 
-        public bool ActivatePatient(int patientId)
+        // Confirm that the patient exists.
+        Patient? currentPatient = GetById(patient.Id);
+
+        if (currentPatient == null)
         {
-            var patient = GetById(patientId);
-
-            if (patient == null)
-                return false;
-
-            patient.Activate();
-
-            return Update(patientId, patient);
+            return false;
         }
 
-        public bool DeletePatient(int patientId)
+        // Prevent another patient from using the same number.
+        Patient? existingPatient =
+            GetByPatientNumber(patient.PatientNumber);
+
+        if (existingPatient != null &&
+            existingPatient.Id != patient.Id)
         {
-            return Delete(patientId);
+            throw new InvalidOperationException(
+                "Patient number belongs to another patient.");
         }
 
-        public int GetPatientCount()
+        return Update(patient.Id, patient);
+    }
+
+    // ============================================================
+    // PATIENT DELETION
+    // ============================================================
+
+    public bool DeletePatient(int patientId)
+    {
+        if (patientId <= 0)
         {
-            return Count();
+            return false;
         }
 
-        public int GetActivePatientCount()
+        return Delete(patientId);
+    }
+
+    // ============================================================
+    // PATIENT STATISTICS
+    // ============================================================
+
+    public int GetPatientCount()
+    {
+        return Count();
+    }
+
+    public int GetActivePatientCount()
+    {
+        return GetActivePatients().Count;
+    }
+
+    // ============================================================
+    // PATIENT REGISTRATION DATE FILTERS
+    // ============================================================
+
+    public List<Patient> GetPatientsRegisteredToday()
+    {
+        DateTime today = DateTime.Today;
+
+        return Find(patient =>
+            patient.RegistrationDate.Date == today);
+    }
+
+    public List<Patient> GetPatientsRegisteredBetween(
+        DateTime startDate,
+        DateTime endDate)
+    {
+        DateTime start = startDate.Date;
+        DateTime end = endDate.Date;
+
+        if (end < start)
         {
-            return GetActivePatients().Count;
+            throw new ArgumentException(
+                "End date cannot be earlier than start date.",
+                nameof(endDate));
         }
 
-        public List<Patient> GetPatientsRegisteredToday()
+        return Find(patient =>
         {
-            return Find(patient =>
-                patient.RegistrationDate.Date == DateTime.Today);
-        }
+            DateTime registrationDate =
+                patient.RegistrationDate.Date;
 
-        public List<Patient> GetPatientsRegisteredBetween(
-            DateTime startDate,
-            DateTime endDate)
-        {
-            if (endDate < startDate)
-                throw new ArgumentException("Invalid date range.");
-
-            return Find(patient =>
-                patient.RegistrationDate.Date >= startDate.Date &&
-                patient.RegistrationDate.Date <= endDate.Date);
-        }
+            return registrationDate >= start &&
+                   registrationDate <= end;
+        });
     }
 }
