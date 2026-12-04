@@ -1,4 +1,4 @@
-
+using HospitalManagementSystem.Forms.Patients;
 using System.Drawing;
 using System.Windows.Forms;
 

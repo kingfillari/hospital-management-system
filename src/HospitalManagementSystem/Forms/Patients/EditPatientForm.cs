@@ -16,8 +16,7 @@ public class EditPatientForm : PatientForm
     private ComboBox bloodGroupComboBox = null!;
     private TextBox addressTextBox = null!;
 
-    public EditPatientForm(PatientRecord patient)
-        : base("Edit Patient Information")
+public EditPatientForm(PatientForm.PatientRecord patient)        : base("Edit Patient Information")
     {
         _patient = patient;
         InitializeComponent();

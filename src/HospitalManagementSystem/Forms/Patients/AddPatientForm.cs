@@ -216,7 +216,7 @@ public class AddPatientForm : PatientForm
             return;
         }
 
-        var patient = new PatientRecord
+var patient = new PatientForm.PatientRecord
         {
             PatientId = GeneratePatientId(),
             FullName = fullName,
