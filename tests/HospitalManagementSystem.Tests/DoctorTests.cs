@@ -1,3 +1,5 @@
+
+using HospitalManagementSystem.Helpers;
 using HospitalManagementSystem.Models;
 using HospitalManagementSystem.Validators;
 using Xunit;
@@ -114,7 +116,7 @@ public sealed class DoctorTests
     [Fact]
     public void DoctorValidator_ShouldAcceptValidDoctor()
     {
-        DoctorValidator validator = new DoctorValidator();
+        DoctorValidator validator = new();
         Doctor doctor = CreateValidDoctor();
 
         Assert.True(validator.IsValid(doctor));
@@ -123,9 +125,9 @@ public sealed class DoctorTests
     [Fact]
     public void DoctorValidator_ShouldRejectMissingFirstName()
     {
-        DoctorValidator validator = new DoctorValidator();
+        DoctorValidator validator = new();
         Doctor doctor = CreateValidDoctor();
-        doctor.FirstName = "";
+        doctor.FirstName = string.Empty;
 
         Assert.False(validator.IsValid(doctor));
     }
@@ -133,9 +135,9 @@ public sealed class DoctorTests
     [Fact]
     public void DoctorValidator_ShouldRejectMissingSpecialization()
     {
-        DoctorValidator validator = new DoctorValidator();
+        DoctorValidator validator = new();
         Doctor doctor = CreateValidDoctor();
-        doctor.Specialization = "";
+        doctor.Specialization = string.Empty;
 
         Assert.False(validator.IsValid(doctor));
     }
@@ -143,7 +145,7 @@ public sealed class DoctorTests
     [Fact]
     public void DoctorValidator_ShouldRejectInvalidEmail()
     {
-        DoctorValidator validator = new DoctorValidator();
+        DoctorValidator validator = new();
         Doctor doctor = CreateValidDoctor();
         doctor.Email = "invalid-email";
 
@@ -153,7 +155,7 @@ public sealed class DoctorTests
     [Fact]
     public void DoctorValidator_ShouldRejectNegativeConsultationFee()
     {
-        DoctorValidator validator = new DoctorValidator();
+        DoctorValidator validator = new();
         Doctor doctor = CreateValidDoctor();
         doctor.ConsultationFee = -1m;
 
@@ -163,7 +165,7 @@ public sealed class DoctorTests
     [Fact]
     public void DoctorValidator_ShouldRejectMissingDepartment()
     {
-        DoctorValidator validator = new DoctorValidator();
+        DoctorValidator validator = new();
         Doctor doctor = CreateValidDoctor();
         doctor.DepartmentId = 0;
 
@@ -173,12 +175,14 @@ public sealed class DoctorTests
     [Fact]
     public void DoctorValidator_ShouldReturnErrorsForInvalidDoctor()
     {
-        DoctorValidator validator = new DoctorValidator();
+        DoctorValidator validator = new();
         Doctor doctor = CreateValidDoctor();
-        doctor.LastName = "";
+        doctor.LastName = string.Empty;
 
-        var errors = validator.GetErrors(doctor);
+        bool isValid = validator.IsValid(doctor);
+        var errors = validator.GetErrors();
 
+        Assert.False(isValid);
         Assert.NotEmpty(errors);
     }
 
