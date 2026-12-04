@@ -2,6 +2,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using HospitalManagementSystem.Forms.Departments;
 
@@ -25,8 +26,10 @@ namespace HospitalManagementSystem.Forms.Doctors
         private Button clearButton = null!;
         private Button cancelButton = null!;
 
-        private Label titleLabel = null!;
         private Label doctorIdLabel = null!;
+
+        private Panel contentPanel = null!;
+        private Panel formPanel = null!;
 
         public AddDoctorForm()
         {
@@ -38,28 +41,34 @@ namespace HospitalManagementSystem.Forms.Doctors
         private void InitializeComponent()
         {
             Text = "Register New Doctor";
-            Size = new Size(750, 700);
-            MinimumSize = new Size(650, 650);
+            Size = new Size(850, 760);
+            MinimumSize = new Size(820, 700);
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Color.FromArgb(245, 247, 250);
             Font = new Font("Segoe UI", 10F);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimizeBox = false;
 
+            AcceptButton = null;
+            CancelButton = null;
+
+            // Header
             Panel header = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 100,
-                BackColor = Color.White
+                Height = 105,
+                BackColor = Color.White,
+                Padding = new Padding(25, 15, 25, 10)
             };
 
-            titleLabel = new Label
+            Label titleLabel = new Label
             {
                 Text = "Register New Doctor",
                 Font = new Font("Segoe UI", 21F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(35, 48, 68),
                 AutoSize = true,
-                Location = new Point(25, 20)
+                Location = new Point(25, 15)
             };
 
             doctorIdLabel = new Label
@@ -68,25 +77,47 @@ namespace HospitalManagementSystem.Forms.Doctors
                 Font = new Font("Segoe UI", 10F, FontStyle.Bold),
                 ForeColor = Color.FromArgb(35, 115, 175),
                 AutoSize = true,
-                Location = new Point(29, 65)
+                Location = new Point(29, 62)
             };
 
             header.Controls.Add(titleLabel);
             header.Controls.Add(doctorIdLabel);
 
-            Panel formPanel = new Panel
+            // Scrollable content area
+            contentPanel = new Panel
             {
-                Location = new Point(25, 120),
-                Size = new Size(680, 455),
-                BackColor = Color.White
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                BackColor = Color.FromArgb(245, 247, 250),
+                Padding = new Padding(20)
             };
 
+            formPanel = new Panel
+            {
+                Location = new Point(20, 20),
+                Size = new Size(750, 455),
+                BackColor = Color.White,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+            };
+
+            contentPanel.Controls.Add(formPanel);
+
+            contentPanel.Resize += (sender, e) =>
+            {
+                formPanel.Width = Math.Max(
+                    750,
+                    contentPanel.ClientSize.Width - 45);
+            };
+
+            // Left column
             nameTextBox = CreateTextBox(175, 35);
             genderComboBox = CreateComboBox(175, 90);
             specializationComboBox = CreateComboBox(175, 145);
             departmentComboBox = CreateComboBox(175, 200);
             phoneTextBox = CreateTextBox(175, 255);
             emailTextBox = CreateTextBox(175, 310);
+
+            // Right column
             qualificationTextBox = CreateTextBox(495, 35);
             statusComboBox = CreateComboBox(495, 90);
 
@@ -96,41 +127,45 @@ namespace HospitalManagementSystem.Forms.Doctors
             AddLabel(formPanel, "Department:", 35, 205);
             AddLabel(formPanel, "Phone Number:", 35, 260);
             AddLabel(formPanel, "Email:", 35, 315);
+
             AddLabel(formPanel, "Qualification:", 355, 40);
             AddLabel(formPanel, "Status:", 355, 95);
+            AddLabel(formPanel, "Joining Date:", 355, 205);
 
-            genderComboBox.Items.AddRange(
-                new object[] { "Male", "Female", "Other" });
+            genderComboBox.Items.AddRange(new object[]
+            {
+                "Male",
+                "Female",
+                "Other"
+            });
 
-            specializationComboBox.Items.AddRange(
-                new object[]
-                {
-                    "General Medicine",
-                    "Cardiology",
-                    "Pediatrics",
-                    "Neurology",
-                    "Surgery",
-                    "Dermatology",
-                    "Gynecology",
-                    "Orthopedics",
-                    "Radiology",
-                    "Other"
-                });
+            specializationComboBox.Items.AddRange(new object[]
+            {
+                "General Medicine",
+                "Cardiology",
+                "Pediatrics",
+                "Neurology",
+                "Surgery",
+                "Dermatology",
+                "Gynecology",
+                "Orthopedics",
+                "Radiology",
+                "Emergency Medicine",
+                "Dentistry",
+                "Ophthalmology",
+                "Other"
+            });
 
-            statusComboBox.Items.AddRange(
-                new object[] { "Available", "Unavailable" });
+            statusComboBox.Items.AddRange(new object[]
+            {
+                "Available",
+                "Unavailable"
+            });
 
-            genderComboBox.DropDownStyle =
-                ComboBoxStyle.DropDownList;
-
-            specializationComboBox.DropDownStyle =
-                ComboBoxStyle.DropDownList;
-
-            departmentComboBox.DropDownStyle =
-                ComboBoxStyle.DropDownList;
-
-            statusComboBox.DropDownStyle =
-                ComboBoxStyle.DropDownList;
+            genderComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+            specializationComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+            departmentComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
+            statusComboBox.DropDownStyle = ComboBoxStyle.DropDownList;
 
             joiningDatePicker = new DateTimePicker
             {
@@ -138,10 +173,9 @@ namespace HospitalManagementSystem.Forms.Doctors
                 Size = new Size(160, 30),
                 Format = DateTimePickerFormat.Short,
                 MaxDate = DateTime.Today,
-                Value = DateTime.Today
+                Value = DateTime.Today,
+                Font = new Font("Segoe UI", 9.5F)
             };
-
-            AddLabel(formPanel, "Joining Date:", 355, 205);
 
             formPanel.Controls.Add(nameTextBox);
             formPanel.Controls.Add(genderComboBox);
@@ -158,37 +192,64 @@ namespace HospitalManagementSystem.Forms.Doctors
                 Text = "All fields are required. Please verify the information before saving.",
                 AutoSize = true,
                 ForeColor = Color.Gray,
-                Location = new Point(35, 390)
+                Location = new Point(35, 390),
+                Font = new Font("Segoe UI", 9F)
             };
 
             formPanel.Controls.Add(noteLabel);
+
+            // Bottom action bar
+            Panel footer = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 75,
+                BackColor = Color.White,
+                Padding = new Padding(15)
+            };
+
+            FlowLayoutPanel buttonPanel = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight,
+                Padding = new Padding(0, 2, 0, 0)
+            };
 
             saveButton = CreateButton(
                 "Save Doctor",
                 Color.FromArgb(30, 135, 105));
 
-            saveButton.Location = new Point(285, 595);
-            saveButton.Click += SaveButton_Click;
-
             clearButton = CreateButton(
                 "Clear",
                 Color.FromArgb(85, 105, 125));
-
-            clearButton.Location = new Point(430, 595);
-            clearButton.Click += ClearButton_Click;
 
             cancelButton = CreateButton(
                 "Cancel",
                 Color.FromArgb(180, 65, 65));
 
-            cancelButton.Location = new Point(555, 595);
-            cancelButton.Click += (sender, e) => Close();
+            saveButton.Click += SaveButton_Click;
+            clearButton.Click += ClearButton_Click;
+            cancelButton.Click += (sender, e) =>
+            {
+                DialogResult = DialogResult.Cancel;
+                Close();
+            };
 
+            buttonPanel.Controls.Add(saveButton);
+            buttonPanel.Controls.Add(clearButton);
+            buttonPanel.Controls.Add(cancelButton);
+
+            footer.Controls.Add(buttonPanel);
+
+            Controls.Add(contentPanel);
+            Controls.Add(footer);
             Controls.Add(header);
-            Controls.Add(formPanel);
-            Controls.Add(saveButton);
-            Controls.Add(clearButton);
-            Controls.Add(cancelButton);
+
+            AcceptButton = saveButton;
+            CancelButton = cancelButton;
+
+            statusComboBox.SelectedIndex = 0;
         }
 
         private TextBox CreateTextBox(int x, int y)
@@ -239,7 +300,9 @@ namespace HospitalManagementSystem.Forms.Doctors
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                Cursor = Cursors.Hand
+                Cursor = Cursors.Hand,
+                Margin = new Padding(6, 3, 6, 3),
+                UseVisualStyleBackColor = false
             };
         }
 
@@ -247,10 +310,35 @@ namespace HospitalManagementSystem.Forms.Doctors
         {
             departmentComboBox.Items.Clear();
 
+            // Prefer departments registered in DepartmentForm.
             foreach (DepartmentForm.DepartmentRecord department
                 in DepartmentForm.Departments)
             {
-                departmentComboBox.Items.Add(department.Name);
+                if (!string.IsNullOrWhiteSpace(department.Name) &&
+                    !departmentComboBox.Items.Contains(department.Name))
+                {
+                    departmentComboBox.Items.Add(department.Name);
+                }
+            }
+
+            // Provide standard choices if no departments have been registered.
+            if (departmentComboBox.Items.Count == 0)
+            {
+                departmentComboBox.Items.AddRange(new object[]
+                {
+                    "General Medicine",
+                    "Cardiology",
+                    "Pediatrics",
+                    "Neurology",
+                    "Surgery",
+                    "Dermatology",
+                    "Gynecology",
+                    "Orthopedics",
+                    "Radiology",
+                    "Emergency",
+                    "Dentistry",
+                    "Ophthalmology"
+                });
             }
 
             if (departmentComboBox.Items.Count > 0)
@@ -290,9 +378,7 @@ namespace HospitalManagementSystem.Forms.Doctors
 
             if (departmentComboBox.SelectedIndex < 0)
             {
-                ShowValidation(
-                    "Please create and select a department before registering a doctor.");
-
+                ShowValidation("Please select a department.");
                 departmentComboBox.Focus();
                 return false;
             }
@@ -313,10 +399,9 @@ namespace HospitalManagementSystem.Forms.Doctors
 
             string email = emailTextBox.Text.Trim();
 
+            // Correct: a literal dot is represented by \. in this verbatim string.
             if (string.IsNullOrWhiteSpace(email) ||
-                !System.Text.RegularExpressions.Regex.IsMatch(
-                    email,
-                    @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+                !Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
             {
                 ShowValidation("Please enter a valid email address.");
                 emailTextBox.Focus();
@@ -336,15 +421,14 @@ namespace HospitalManagementSystem.Forms.Doctors
         private void ShowValidation(string message)
         {
             MessageBox.Show(
+                this,
                 message,
                 "Validation Error",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
         }
 
-        private void SaveButton_Click(
-            object? sender,
-            EventArgs e)
+        private void SaveButton_Click(object? sender, EventArgs e)
         {
             if (!ValidateForm())
             {
@@ -354,7 +438,8 @@ namespace HospitalManagementSystem.Forms.Doctors
             string email = emailTextBox.Text.Trim();
 
             bool duplicateEmail = DoctorForm.Doctors.Any(
-                doctor => doctor.Email.Equals(
+                doctor => string.Equals(
+                    doctor.Email,
                     email,
                     StringComparison.OrdinalIgnoreCase));
 
@@ -385,6 +470,7 @@ namespace HospitalManagementSystem.Forms.Doctors
             DoctorForm.Doctors.Add(doctor);
 
             MessageBox.Show(
+                this,
                 $"Doctor registered successfully.\nDoctor ID: {doctor.DoctorId}",
                 "Registration Successful",
                 MessageBoxButtons.OK,
@@ -394,9 +480,7 @@ namespace HospitalManagementSystem.Forms.Doctors
             Close();
         }
 
-        private void ClearButton_Click(
-            object? sender,
-            EventArgs e)
+        private void ClearButton_Click(object? sender, EventArgs e)
         {
             nameTextBox.Clear();
             phoneTextBox.Clear();
@@ -409,10 +493,6 @@ namespace HospitalManagementSystem.Forms.Doctors
             if (departmentComboBox.Items.Count > 0)
             {
                 departmentComboBox.SelectedIndex = 0;
-            }
-            else
-            {
-                departmentComboBox.SelectedIndex = -1;
             }
 
             statusComboBox.SelectedIndex = 0;
