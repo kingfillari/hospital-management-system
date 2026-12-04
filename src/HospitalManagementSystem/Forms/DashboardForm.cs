@@ -1,5 +1,7 @@
+
 using HospitalManagementSystem.Forms.Patients;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace HospitalManagementSystem.Forms;
@@ -23,23 +25,38 @@ public class DashboardForm : UserControl
         Dock = DockStyle.Fill;
         BackColor = Color.FromArgb(245, 247, 250);
         AutoScroll = true;
+        AutoScaleMode = AutoScaleMode.Dpi;
 
+        // Main dashboard heading
         var welcomeLabel = new Label
         {
-            Text = "Welcome to HospitalPro",
+            Text = "Welcome to Hospital Pro",
             Font = new Font("Segoe UI", 21, FontStyle.Bold),
             ForeColor = Color.FromArgb(25, 55, 90),
-            Location = new Point(10, 15),
-            AutoSize = true
+            Location = new Point(10, 12),
+            Size = new Size(1000, 48),
+            AutoSize = false,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Anchor = AnchorStyles.Top |
+                     AnchorStyles.Left |
+                     AnchorStyles.Right,
+            UseCompatibleTextRendering = true
         };
 
+        // Dashboard subtitle
         var descriptionLabel = new Label
         {
-            Text = "Hospital overview and management statistics",
+            Text = "Hospital overview and statistics",
             Font = new Font("Segoe UI", 10),
             ForeColor = Color.Gray,
-            Location = new Point(12, 55),
-            AutoSize = true
+            Location = new Point(12, 62),
+            Size = new Size(1000, 30),
+            AutoSize = false,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Anchor = AnchorStyles.Top |
+                     AnchorStyles.Left |
+                     AnchorStyles.Right,
+            UseCompatibleTextRendering = true
         };
 
         Controls.Add(welcomeLabel);
