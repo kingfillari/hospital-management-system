@@ -60,6 +60,7 @@ namespace HospitalManagementSystem.Models
             DepartmentNumber = number?.Trim() ?? string.Empty;
             Name = name?.Trim() ?? string.Empty;
             Location = location?.Trim() ?? string.Empty;
+
             CreatedAt = DateTime.Now;
             IsActive = true;
         }
@@ -95,35 +96,56 @@ namespace HospitalManagementSystem.Models
 
             bool headDoctorValid =
                 (!HeadDoctorId.HasValue &&
-                 string.IsNullOrWhiteSpace(HeadDoctorName)) ||
+                 string.IsNullOrWhiteSpace(HeadDoctorName))
+                ||
                 (HeadDoctorId.HasValue &&
                  HeadDoctorId.Value > 0 &&
                  !string.IsNullOrWhiteSpace(HeadDoctorName));
 
+            bool capacityValid =
+                MaximumCapacity >= 0 &&
+                CurrentOccupancy >= 0 &&
+                CurrentOccupancy <= MaximumCapacity;
+
+            bool datesValid =
+                CreatedAt != default &&
+                (!UpdatedAt.HasValue ||
+                 UpdatedAt.Value != default);
+
             return annotationsValid &&
                    headDoctorValid &&
-                   MaximumCapacity >= 0 &&
-                   CurrentOccupancy >= 0 &&
-                   CurrentOccupancy <= MaximumCapacity &&
-                   (Id >= 0);
+                   capacityValid &&
+                   datesValid &&
+                   Id >= 0;
         }
 
         public void AssignHeadDoctor(int doctorId, string doctorName)
         {
             if (doctorId <= 0)
+            {
                 throw new ArgumentException(
-                    "Invalid doctor ID.", nameof(doctorId));
+                    "Invalid doctor ID.",
+                    nameof(doctorId));
+            }
 
             if (string.IsNullOrWhiteSpace(doctorName))
+            {
                 throw new ArgumentException(
-                    "Doctor name is required.", nameof(doctorName));
+                    "Doctor name is required.",
+                    nameof(doctorName));
+            }
 
-            if (doctorName.Trim().Length > 120)
+            string normalizedName = doctorName.Trim();
+
+            if (normalizedName.Length > 120)
+            {
                 throw new ArgumentException(
-                    "Doctor name cannot exceed 120 characters.");
+                    "Doctor name cannot exceed 120 characters.",
+                    nameof(doctorName));
+            }
 
             HeadDoctorId = doctorId;
-            HeadDoctorName = doctorName.Trim();
+            HeadDoctorName = normalizedName;
             UpdatedAt = DateTime.Now;
         }
 
@@ -137,12 +159,16 @@ namespace HospitalManagementSystem.Models
         public void RegisterOccupancy()
         {
             if (!IsActive)
+            {
                 throw new InvalidOperationException(
                     "Cannot register occupancy in an inactive department.");
+            }
 
             if (!HasAvailableCapacity())
+            {
                 throw new InvalidOperationException(
                     "Department has reached its capacity.");
+            }
 
             CurrentOccupancy++;
             UpdatedAt = DateTime.Now;
@@ -151,8 +177,10 @@ namespace HospitalManagementSystem.Models
         public void ReleaseOccupancy()
         {
             if (CurrentOccupancy <= 0)
+            {
                 throw new InvalidOperationException(
                     "Department occupancy cannot be negative.");
+            }
 
             CurrentOccupancy--;
             UpdatedAt = DateTime.Now;
@@ -161,12 +189,18 @@ namespace HospitalManagementSystem.Models
         public void UpdateCapacity(int capacity)
         {
             if (capacity < 0)
+            {
                 throw new ArgumentException(
-                    "Capacity cannot be negative.", nameof(capacity));
+                    "Capacity cannot be negative.",
+                    nameof(capacity));
+            }
 
             if (capacity < CurrentOccupancy)
+            {
                 throw new ArgumentException(
-                    "Capacity cannot be lower than current occupancy.");
+                    "Capacity cannot be lower than current occupancy.",
+                    nameof(capacity));
+            }
 
             MaximumCapacity = capacity;
             UpdatedAt = DateTime.Now;
@@ -180,21 +214,93 @@ namespace HospitalManagementSystem.Models
             string email)
         {
             if (string.IsNullOrWhiteSpace(name))
-                throw new ArgumentException("Department name is required.");
-
-            if (name.Trim().Length < 2 || name.Trim().Length > 120)
+            {
                 throw new ArgumentException(
-                    "Department name must contain between 2 and 120 characters.");
+                    "Department name is required.",
+                    nameof(name));
+            }
 
-            Name = name.Trim();
-            Location = location?.Trim() ?? string.Empty;
-            Description = description?.Trim() ?? string.Empty;
-            Phone = phone?.Trim() ?? string.Empty;
-            Email = email?.Trim() ?? string.Empty;
+            string normalizedName = name.Trim();
+            string normalizedLocation = location?.Trim() ?? string.Empty;
+            string normalizedDescription = description?.Trim() ?? string.Empty;
+            string normalizedPhone = phone?.Trim() ?? string.Empty;
+            string normalizedEmail = email?.Trim() ?? string.Empty;
 
-            if (!IsValid())
+            if (normalizedName.Length < 2 ||
+                normalizedName.Length > 120)
+            {
                 throw new ArgumentException(
-                    "Department details contain invalid information.");
+                    "Department name must contain between 2 and 120 characters.",
+                    nameof(name));
+            }
+
+            if (normalizedLocation.Length > 100)
+            {
+                throw new ArgumentException(
+                    "Location cannot exceed 100 characters.",
+                    nameof(location));
+            }
+
+            if (normalizedDescription.Length > 500)
+            {
+                throw new ArgumentException(
+                    "Description cannot exceed 500 characters.",
+                    nameof(description));
+            }
+
+            if (normalizedPhone.Length > 20)
+            {
+                throw new ArgumentException(
+                    "Phone cannot exceed 20 characters.",
+                    nameof(phone));
+            }
+
+            if (normalizedEmail.Length > 150)
+            {
+                throw new ArgumentException(
+                    "Email cannot exceed 150 characters.",
+                    nameof(email));
+            }
+
+            // Validate optional phone and email before changing this object.
+            if (!string.IsNullOrWhiteSpace(normalizedPhone) &&
+                !new PhoneAttribute().IsValid(normalizedPhone))
+            {
+                throw new ArgumentException(
+                    "Enter a valid phone number.",
+                    nameof(phone));
+            }
+
+            if (!string.IsNullOrWhiteSpace(normalizedEmail) &&
+                !new EmailAddressAttribute().IsValid(normalizedEmail))
+            {
+                throw new ArgumentException(
+                    "Enter a valid email address.",
+                    nameof(email));
+            }
+
+            // Apply changes only after all validation succeeds.
+            Name = normalizedName;
+            Location = normalizedLocation;
+            Description = normalizedDescription;
+            Phone = normalizedPhone;
+            Email = normalizedEmail;
+
+            UpdatedAt = DateTime.Now;
+        }
+
+        public void UpdateNotes(string? notes)
+        {
+            if (notes?.Length > 2000)
+            {
+                throw new ArgumentException(
+                    "Notes cannot exceed 2000 characters.",
+                    nameof(notes));
+            }
+
+            Notes = string.IsNullOrWhiteSpace(notes)
+                ? null
+                : notes.Trim();
 
             UpdatedAt = DateTime.Now;
         }
@@ -202,8 +308,10 @@ namespace HospitalManagementSystem.Models
         public void Deactivate()
         {
             if (CurrentOccupancy > 0)
+            {
                 throw new InvalidOperationException(
                     "A department with admitted patients cannot be deactivated.");
+            }
 
             IsActive = false;
             UpdatedAt = DateTime.Now;
