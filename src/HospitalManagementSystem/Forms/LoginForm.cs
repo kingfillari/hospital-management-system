@@ -57,13 +57,13 @@ namespace HospitalManagementSystem.Forms
             // Application title
             Label titleLabel = new Label
             {
-                Text = "HOSPITALPRO",
+                Text = "HospitalPro",
                 Font = new Font("Segoe UI", 25F, FontStyle.Bold),
                 ForeColor = primaryColor,
                 AutoSize = false,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Location = new Point(43, 24),
-                Size = new Size(334, 58),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Location = new Point(30, 24),
+                Size = new Size(360, 58),
                 UseCompatibleTextRendering = true
             };
 
